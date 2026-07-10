@@ -1,0 +1,54 @@
+<script lang="ts">
+	import type { EditorState } from '$lib/editor.svelte';
+	let { state }: { state: EditorState } = $props();
+
+	function image(event: Event) {
+		const file = (event.currentTarget as HTMLInputElement).files?.[0];
+		if (!file) return;
+		if (state.onion.src) URL.revokeObjectURL(state.onion.src);
+		state.onion.src = URL.createObjectURL(file);
+		state.onion.enabled = true;
+	}
+
+	function clear() {
+		if (state.onion.src) URL.revokeObjectURL(state.onion.src);
+		state.onion.src = '';
+		state.onion.enabled = false;
+	}
+</script>
+
+<section class="page">
+	<header><h1>Settings</h1></header>
+	<div class="cards">
+		<article>
+			<h2>Final output</h2>
+			<div class="fields">
+				<label>Width<input type="number" min="64" max="7680" step="2" bind:value={state.settings.width} /></label>
+				<label>Height<input type="number" min="64" max="4320" step="2" bind:value={state.settings.height} /></label>
+				<label>FPS<input type="number" min="1" max="120" bind:value={state.settings.fps} /></label>
+			</div>
+		</article>
+		<article>
+			<h2>Onion skin</h2>
+			<input type="file" accept="image/*" onchange={image} />
+			{#if state.onion.src}
+				<label>Opacity <input type="range" min="0" max="1" step="0.01" bind:value={state.onion.opacity} /> {Math.round(state.onion.opacity * 100)}%</label>
+				<label>Scale <input type="range" min="0.1" max="3" step="0.01" bind:value={state.onion.scale} /> {state.onion.scale.toFixed(2)}×</label>
+				<button onclick={clear}>Clear</button>
+			{/if}
+		</article>
+	</div>
+</section>
+
+<style>
+	.page { height: 100%; overflow: auto; padding: 28px; }
+	header { margin-bottom: 22px; }
+	h1 { margin: 0; font-size: 22px; }
+	.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+	article { padding: 15px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
+	h2 { margin: 0 0 14px; font-size: 15px; }
+	.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+	label { display: block; margin: 10px 0; color: var(--dim); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+	label input[type='number'] { display: block; width: 100%; margin-top: 4px; }
+	label input[type='range'] { width: 70%; vertical-align: middle; }
+</style>

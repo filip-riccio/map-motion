@@ -1,0 +1,92 @@
+# Tile Renderer Svelte
+
+A serious Svelte 5/SvelteKit rewrite of the map-animation editor. It uses
+SvelteKit's experimental remote functions for scene storage, preview rendering,
+and the persistent final-render queue.
+
+## Stack
+
+- Svelte 5 runes
+- SvelteKit 2 with `experimental.remoteFunctions`
+- MapLibre GL + OpenFreeMap vector tiles
+- Puppeteer/Chromium frame rendering
+- FFmpeg H.264 previews
+- Adapter Node for the ThinkStation
+
+## Run
+
+Requires Node.js 22+ and `ffmpeg`.
+
+```bash
+npm install
+npm run dev -- --host 0.0.0.0
+```
+
+Production:
+
+```bash
+npm run build
+HOST=0.0.0.0 PORT=5174 npm start
+```
+
+## Features
+
+- Independent move and zoom keyframe tracks
+- Numeric and draggable cubic-Bezier easing
+- Coordinate picking without changing map zoom
+- Cached low-cost preview renders with real progress
+- Click-through onion skin and output-aspect matte
+- Scene create/open/save/duplicate/rename/delete
+- Persistent final-render queue with downloadable PNG ZIP, MP4, camera JSON,
+  moves JSON, and Fusion Lua importer
+
+## Remote functions
+
+`src/lib/editor.remote.ts` is the server boundary. Its `query` and `command`
+exports replace the handwritten HTTP API:
+
+- scene queries and mutations
+- render queue queries and mutations
+- preview render command and progress query
+
+Inputs use Valibot Standard Schema validation before reaching renderer code.
+`server.js` is a tiny Adapter Node wrapper that restores the missing same-origin
+`Origin` header in SvelteKit 2.69's experimental remote-command client, while
+requiring matching browser `Referer` and `Host` values.
+
+## Runtime data
+
+Runtime files are intentionally untracked:
+
+```text
+data/scenes/
+generated/preview/
+generated/renders/<render-id>/
+```
+
+A completed final render contains:
+
+```text
+frames/
+image_sequence.zip
+preview.mp4
+camera.json
+fusion_camera.lua
+moves.json
+job.json
+```
+
+In Fusion on the Mac, import the PNG sequence and run the downloaded Lua file:
+
+```lua
+dofile("/Users/you/Downloads/fusion_camera.lua")
+```
+
+Then connect `graphics → MapCamera → Merge` over the untouched map sequence.
+
+## Check
+
+```bash
+npm test
+npm audit --omit=dev
+```
