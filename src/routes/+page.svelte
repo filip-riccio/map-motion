@@ -29,6 +29,7 @@
 	let progressStage = $state('');
 	let scenes = $derived(sceneQuery.current ?? []);
 	let renders = $derived(renderQuery.current ?? []);
+	let activeRenders = $derived(renders.filter((job) => job.status === 'queued' || job.status === 'running').length);
 	type Snapshot = ReturnType<typeof payload>;
 	type History = { entries: string[]; index: number };
 	const histories = new Map<string, History>();
@@ -265,7 +266,7 @@
 <svelte:head><title>Map move — Svelte</title></svelte:head>
 
 <div class="app">
-	<AppHeader bind:view>
+	<AppHeader bind:view queueCount={activeRenders}>
 		{#snippet actions()}
 			{#if view === 'editor'}
 				<div class="actions"><span>{editor.sceneName}</span><button onclick={() => save(true)}>Save</button>{#if status}<small>{status}</small>{/if}{#if previewBusy}<div class="job"><span>{progressStage} · {Math.round(progress * 100)}%</span><progress max="1" value={progress}></progress></div>{/if}<button onclick={download}>Download JSON</button><button class="primary" onclick={queueRender}>Render</button></div>

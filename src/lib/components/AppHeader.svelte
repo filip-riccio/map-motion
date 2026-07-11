@@ -6,7 +6,7 @@
 	import type { Snippet } from 'svelte';
 
 	// Svelte 5: $bindable gives the parent normal two-way binding without a custom event.
-	let { view = $bindable(), actions }: { view: View; actions?: Snippet } = $props();
+	let { view = $bindable(), queueCount = 0, actions }: { view: View; queueCount?: number; actions?: Snippet } = $props();
 	const views: { id: View; label: string }[] = [
 		{ id: 'editor', label: 'Editor' },
 		{ id: 'scenes', label: 'Scenes' },
@@ -19,7 +19,7 @@
 	<strong>Map move</strong>
 	<nav>
 		{#each views as item (item.id)}
-			<button class:active={view === item.id} onclick={() => view = item.id}>{item.label}</button>
+			<button class:active={view === item.id} onclick={() => view = item.id}>{item.label}{#if item.id === 'queue' && queueCount}<span class="badge">{queueCount}</span>{/if}</button>
 		{/each}
 		<a href="/docs.html" target="_blank" rel="noreferrer">Docs</a>
 	</nav>
@@ -33,4 +33,5 @@
 	nav button, nav a { border-color: transparent; background: transparent; color: var(--dim); }
 	nav a { padding: 7px 10px; border: 1px solid transparent; border-radius: 5px; text-decoration: none; }
 	nav button.active, nav a:hover { border-color: var(--line); background: var(--raised); color: var(--text); }
+	.badge { display: inline-grid; min-width: 17px; height: 17px; margin-left: 6px; place-items: center; border-radius: 9px; background: var(--accent); color: #172129; font: 700 10px ui-monospace, monospace; }
 </style>
