@@ -134,11 +134,17 @@ async function renderFrames(cameras: Camera[], style: object, width: number, hei
 		);
 		for (let frame = 0; frame < cameras.length; frame += 1) {
 			if (signal?.aborted) throw new DOMException('Render cancelled', 'AbortError');
+			const destination = join(directory, `frame_${String(frame).padStart(5, '0')}.png`);
+			if (existsSync(destination)) {
+				progress(0.02 + 0.86 * (frame + 1) / cameras.length, 'Resuming map frames');
+				continue;
+			}
 			if (frame) await page.evaluate(({ camera, lod }) => {
 				// @ts-expect-error page bridge
 				return window.renderCamera(camera, lod);
 			}, { camera: cameras[frame], lod: lodState(cameras[frame].zoom) });
-			await page.screenshot({ path: join(directory, `frame_${String(frame).padStart(5, '0')}.png`), type: 'png' });
+			await page.screenshot({ path: `${destination}.part`, type: 'png' });
+			await rename(`${destination}.part`, destination);
 			progress(0.02 + 0.86 * (frame + 1) / cameras.length, 'Rendering map frames');
 		}
 	} finally {
@@ -221,7 +227,6 @@ export async function render(
 	const frameStep = options.frameStep ?? 1;
 	const cameras = Array.from({ length: frameCount }, (_, frame) => cameraAt(moves, frame * frameStep));
 	const temporary = join(output, '.rendering');
-	await rm(temporary, { recursive: true, force: true });
 	await mkdir(temporary, { recursive: true });
 	const frames = join(temporary, 'frames');
 	const style = JSON.parse(await readFile(STYLE, 'utf8')) as object;
@@ -247,7 +252,7 @@ export async function render(
 		}
 		progress(1, 'Ready');
 	} finally {
-		await rm(temporary, { recursive: true, force: true });
+		if (!options.signal?.aborted) await rm(temporary, { recursive: true, force: true });
 	}
 }
 

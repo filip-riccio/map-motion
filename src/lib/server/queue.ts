@@ -10,7 +10,7 @@ let rendering = false;
 const jobs = new Map<string, RenderJob>();
 const pending: string[] = [];
 let preview = { running: false, progress: 0, stage: 'Idle' };
-let current: { id: string; controller: AbortController } | undefined;
+let current: { id: string; controller: AbortController; preempted: boolean } | undefined;
 let previewWaiting = false;
 
 async function load() {
@@ -18,13 +18,14 @@ async function load() {
 	loaded = true;
 	for (const job of await listJobs()) {
 		if (job.status === 'running' || job.status === 'queued') {
-			job.status = 'failed';
-			job.progress = 0;
-			job.stage = 'Interrupted by server restart';
+			job.status = 'queued';
+			job.stage = 'Resuming after restart';
+			pending.push(job.id);
 			await saveJob(job);
 		}
 		jobs.set(job.id, job);
 	}
+	if (pending.length) void work();
 }
 
 async function waitForRenderer() {
@@ -73,7 +74,7 @@ async function work() {
 			if (!job) continue;
 			await waitForRenderer();
 			const controller = new AbortController();
-			current = { id, controller };
+			current = { id, controller, preempted: false };
 			try {
 				job.status = 'running';
 				job.stage = 'Preparing';
@@ -87,7 +88,10 @@ async function work() {
 				);
 				Object.assign(job, { status: 'complete', progress: 1, stage: 'Ready', completed: Date.now() });
 			} catch (error) {
-				Object.assign(job, controller.signal.aborted
+				if (controller.signal.aborted && current?.preempted) {
+					Object.assign(job, { status: 'queued', stage: 'Paused for preview', error: undefined });
+					pending.unshift(id);
+				} else Object.assign(job, controller.signal.aborted
 					? { status: 'cancelled', progress: 0, stage: 'Cancelled', error: 'Cancelled by user' }
 					: { status: 'failed', progress: 0, stage: 'Failed', error: error instanceof Error ? error.message : String(error) });
 			} finally {
@@ -129,7 +133,10 @@ export async function deleteJob(id: string) {
 
 export async function renderPreview(moves: Moves, settings: OutputSettings) {
 	previewWaiting = true;
-	current?.controller.abort();
+	if (current) {
+		current.preempted = true;
+		current.controller.abort();
+	}
 	await waitForRenderer();
 	previewWaiting = false;
 	preview = { running: true, progress: 0.01, stage: 'Preparing' };
