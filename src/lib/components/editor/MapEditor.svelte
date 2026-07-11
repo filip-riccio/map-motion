@@ -9,11 +9,12 @@
 		camera(): Camera;
 		pick(): void;
 		play(url: string, start: number, fps: number, time: (frame: number) => void, ended: () => void): Promise<void>;
-		pause(): void;
+		seek(url: string, frame: number, fps: number): void;
+		pause(hide?: boolean): void;
 	};
 
 	// Svelte 5: expose the imperative MapLibre edge through a bindable prop.
-	let { editor, api = $bindable() }: { editor: EditorState; api?: MapApi } = $props();
+	let { editor, previewMode, api = $bindable() }: { editor: EditorState; previewMode: boolean; api?: MapApi } = $props();
 	let container: HTMLDivElement;
 	let video: HTMLVideoElement;
 	let guide: HTMLDivElement;
@@ -81,12 +82,17 @@
 		});
 	}
 
+	function seek(url: string, frame: number, fps: number) {
+		if (!video.src.includes(url)) video.src = `${url}?v=${Date.now()}`;
+		video.currentTime = frame / fps;
+		video.style.display = 'block';
+	}
+
 	async function play(url: string, start: number, fps: number, time: (frame: number) => void, ended: () => void) {
 		playing = true;
-		video.src = `${url}?v=${Date.now()}`;
-		video.currentTime = start / fps;
+		seek(url, start, fps);
 		video.style.display = 'block';
-		video.onended = () => { playing = false; video.style.display = 'none'; ended(); };
+		video.onended = () => { playing = false; video.currentTime = 0; ended(); };
 		await video.play();
 		const follow = () => {
 			if (!playing || video.paused) return;
@@ -96,10 +102,10 @@
 		requestAnimationFrame(follow);
 	}
 
-	function pause() {
+	function pause(hide = false) {
 		playing = false;
 		video?.pause();
-		if (video) video.style.display = 'none';
+		if (video && hide) video.style.display = 'none';
 	}
 
 	onMount(() => {
@@ -122,7 +128,7 @@
 			observer = new ResizeObserver(() => { map?.resize(); frameGuide(); });
 			observer.observe(container);
 			frameGuide();
-			api = { camera, pick, play, pause };
+			api = { camera, pick, play, seek, pause };
 		})();
 		return () => { disposed = true; observer?.disconnect(); markers.forEach((marker) => marker.remove()); map?.remove(); };
 	});
@@ -130,7 +136,7 @@
 	// Svelte 5 effects bridge deeply reactive editor state into MapLibre's imperative API.
 	$effect(() => {
 		const next = editor.camera(editor.current);
-		if (map?.loaded() && !picking && !playing) map.jumpTo({ center: [next.lon, next.lat], zoom: next.zoom });
+		if (map?.loaded() && previewMode && !picking && !playing) map.jumpTo({ center: [next.lon, next.lat], zoom: next.zoom });
 	});
 
 	$effect(() => {

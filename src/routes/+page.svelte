@@ -22,7 +22,8 @@
 	let mapApi = $state<MapApi>();
 	let playing = $state(false);
 	let previewBusy = $state(false);
-	let previewSignature = '';
+	let previewMode = $state(false);
+	let previewSignature = $state('');
 	let status = $state('');
 	let progress = $state(0);
 	let progressStage = $state('');
@@ -151,9 +152,15 @@
 		await sceneQuery.refresh();
 	}
 
-	async function play() {
+	async function togglePreview() {
 		if (!mapApi) return;
-		if (playing) { mapApi.pause(); playing = false; return; }
+		if (previewMode) {
+			mapApi.pause(true);
+			playing = false;
+			previewMode = false;
+			editor.current = 0;
+			return;
+		}
 		const signature = JSON.stringify(payload());
 		try {
 			if (signature !== previewSignature) {
@@ -164,20 +171,33 @@
 					await previewQuery.refresh();
 					if (previewQuery.current) { progress = previewQuery.current.progress; progressStage = previewQuery.current.stage; }
 				}, 250);
-				let result;
-				try { result = await buildPreview(payload()); }
+				try { await buildPreview(payload()); }
 				finally { clearInterval(timer); }
 				previewSignature = signature;
 				status = 'Preview ready';
 				progress = 1;
-				await mapApi.play(result.video, 0, editor.settings.fps, (frame) => editor.current = Math.min(editor.frames - 1, frame), () => { playing = false; editor.current = 0; });
-			} else {
-				await mapApi.play('/assets/preview/preview.mp4', 0, editor.settings.fps, (frame) => editor.current = Math.min(editor.frames - 1, frame), () => { playing = false; editor.current = 0; });
 			}
-			playing = true;
+			previewMode = true;
+			editor.current = 0;
+			mapApi.seek('/assets/preview/preview.mp4', 0, editor.settings.fps);
 		} catch (error) {
 			status = error instanceof Error ? error.message : String(error);
 		} finally { previewBusy = false; }
+	}
+
+	async function play() {
+		if (!mapApi || !previewMode || !previewSignature) return;
+		if (playing) { mapApi.pause(); playing = false; return; }
+		await mapApi.play('/assets/preview/preview.mp4', editor.current, editor.settings.fps, (frame) => editor.current = Math.min(editor.frames - 1, frame), () => { playing = false; editor.current = 0; });
+		playing = true;
+	}
+
+	function step(offset: number) {
+		if (!mapApi || !previewMode) return;
+		mapApi.pause();
+		playing = false;
+		editor.current = Math.max(0, Math.min(editor.frames - 1, Math.round(editor.current) + offset));
+		mapApi.seek('/assets/preview/preview.mp4', editor.current, editor.settings.fps);
 	}
 
 	async function queueRender() {
@@ -243,7 +263,7 @@
 	</AppHeader>
 
 	{#if view === 'editor'}
-		<EditorWorkspace {editor} bind:mapApi {playing} busy={previewBusy} onplay={play} />
+		<EditorWorkspace {editor} bind:mapApi {playing} busy={previewBusy} {previewMode} previewReady={Boolean(previewSignature)} onpreview={togglePreview} onplay={play} onstep={step} />
 	{:else if view === 'scenes'}
 		<ScenesPage {scenes} {open} {create} {duplicate} {rename} remove={removeScene} importMoves={importMoves} />
 	{:else if view === 'queue'}

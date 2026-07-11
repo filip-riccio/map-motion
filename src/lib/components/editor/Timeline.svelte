@@ -5,13 +5,21 @@
 		editor,
 		playing,
 		busy,
+		previewMode,
+		previewReady,
+		onpreview,
 		onplay,
+		onstep,
 		onadd
 	}: {
 		editor: EditorState;
 		playing: boolean;
 		busy: boolean;
+		previewMode: boolean;
+		previewReady: boolean;
+		onpreview: () => void;
 		onplay: () => void;
+		onstep: (offset: number) => void;
 		onadd: (track: Track) => void;
 	} = $props();
 	let shifts = $state({ move: 0, zoom: 0 });
@@ -41,7 +49,9 @@
 
 <footer class="timeline">
 	<div class="transport">
-		<button disabled={busy} onclick={onplay}>{playing ? 'Pause' : busy ? 'Building…' : 'Preview'}</button>
+		<button class:active={previewMode} disabled={busy} onclick={onpreview}>{busy ? 'Building…' : previewMode ? 'Exit preview' : 'Preview'}</button>
+		<button class:ready={previewReady && previewMode} disabled={!previewMode || !previewReady} onclick={onplay}>{playing ? 'Pause' : 'Play'}</button>
+		{#if previewMode}<button aria-label="Previous frame" onclick={() => onstep(-1)}>◀</button><button aria-label="Next frame" onclick={() => onstep(1)}>▶</button>{/if}
 		<button disabled={!editor.onion.src} class:active={editor.onion.enabled} onclick={() => editor.onion.enabled = !editor.onion.enabled}>Onion {editor.onion.enabled ? 'on' : 'off'}</button>
 		<input class="scrub" type="range" min="0" max={editor.frames - 1} value={editor.current} oninput={(event) => seek(Number(event.currentTarget.value))} />
 		<input class="frame" type="number" min="0" max={editor.frames - 1} value={Math.round(editor.current)} onchange={(event) => seek(Number(event.currentTarget.value))} />
@@ -89,5 +99,6 @@
 	.key.zoom { background: var(--zoom); }
 	.key.selected { box-shadow: 0 0 0 2px white; }
 	.ruler { display: flex; justify-content: space-between; margin: 5px 0 0 128px; color: var(--dim); font: 10px ui-monospace, monospace; }
-	button.active { border-color: var(--accent); color: var(--accent); }
+	button.active, button.ready { border-color: var(--accent); color: var(--accent); }
+	button.ready { box-shadow: 0 0 0 1px var(--accent); }
 </style>

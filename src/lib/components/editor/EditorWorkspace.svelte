@@ -9,20 +9,28 @@
 		mapApi = $bindable(),
 		playing,
 		busy,
-		onplay
+		previewMode,
+		previewReady,
+		onpreview,
+		onplay,
+		onstep
 	}: {
 		editor: EditorState;
 		mapApi?: MapApi;
 		playing: boolean;
 		busy: boolean;
+		previewMode: boolean;
+		previewReady: boolean;
+		onpreview: () => void;
 		onplay: () => void;
+		onstep: (offset: number) => void;
 	} = $props();
 </script>
 
 <div class="workspace">
 	<div class="left">
-		<MapEditor {editor} bind:api={mapApi} />
-		<Timeline {editor} {playing} {busy} {onplay} onadd={(track: Track) => editor.add(track, mapApi?.camera() ?? editor.camera())} />
+		<MapEditor {editor} {previewMode} bind:api={mapApi} />
+		<Timeline {editor} {playing} {busy} {previewMode} {previewReady} {onpreview} {onplay} {onstep} onadd={(track: Track) => editor.add(track, mapApi?.camera() ?? editor.camera())} />
 	</div>
 	<Inspector {editor} pick={() => mapApi?.pick()} useZoom={() => {
 		if (mapApi && 'zoom' in editor.selectedKey) editor.selectedKey.zoom = mapApi.camera().zoom;
