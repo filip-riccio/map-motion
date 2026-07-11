@@ -41,7 +41,7 @@
 
 <footer class="timeline">
 	<div class="transport">
-		<button disabled={busy} onclick={onplay}>{playing ? 'Pause' : busy ? 'Building…' : 'Play'}</button>
+		<button disabled={busy} onclick={onplay}>{playing ? 'Pause' : busy ? 'Building…' : 'Preview'}</button>
 		<button disabled={!editor.onion.src} class:active={editor.onion.enabled} onclick={() => editor.onion.enabled = !editor.onion.enabled}>Onion {editor.onion.enabled ? 'on' : 'off'}</button>
 		<input class="scrub" type="range" min="0" max={editor.frames - 1} value={editor.current} oninput={(event) => seek(Number(event.currentTarget.value))} />
 		<input class="frame" type="number" min="0" max={editor.frames - 1} value={Math.round(editor.current)} onchange={(event) => seek(Number(event.currentTarget.value))} />
