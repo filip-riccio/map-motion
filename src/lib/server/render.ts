@@ -1,7 +1,7 @@
 import chromium from '@sparticuz/chromium';
 import { ZipArchive } from 'archiver';
 import { createRequire } from 'node:module';
-import { createWriteStream } from 'node:fs';
+import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -57,11 +57,22 @@ function lodState(zoom: number) {
 	return tileZoom <= 0 ? { cap: null, opacity: 0 } : { cap: tileZoom - 1, opacity: 1 - (zoom - tileZoom) };
 }
 
+async function browserOptions() {
+	if (process.platform !== 'darwin') return { executablePath: await chromium.executablePath(), args: chromium.args };
+	const candidates = [
+		process.env.PUPPETEER_EXECUTABLE_PATH,
+		'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+		'/Applications/Chromium.app/Contents/MacOS/Chromium'
+	].filter((path): path is string => Boolean(path));
+	const executablePath = candidates.find(existsSync);
+	if (!executablePath) throw Error('Install Google Chrome or set PUPPETEER_EXECUTABLE_PATH');
+	return { executablePath, args: [] };
+}
+
 async function renderFrames(cameras: Camera[], style: object, width: number, height: number, directory: string, progress: Progress, signal?: AbortSignal) {
 	await mkdir(directory, { recursive: true });
 	const browser = await puppeteer.launch({
-		executablePath: await chromium.executablePath(),
-		args: chromium.args,
+		...(await browserOptions()),
 		headless: true
 	});
 	const abort = () => void browser.close();
