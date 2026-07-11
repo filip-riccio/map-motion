@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import type { SceneSummary } from '$lib/types';
-	let { scenes, open, create, duplicate, rename, remove, importMoves }: { scenes: SceneSummary[]; open: (id: string) => void; create: (name: string) => void; duplicate: (id: string) => void; rename: (scene: SceneSummary, name: string) => void; remove: (id: string) => void; importMoves: (event: Event) => void } = $props();
+	let { scenes, currentId, open, create, duplicate, rename, remove, importMoves }: { scenes: SceneSummary[]; currentId: string | null; open: (id: string) => void; create: (name: string) => void; duplicate: (id: string) => void; rename: (scene: SceneSummary, name: string) => void; remove: (id: string) => void; importMoves: (event: Event) => void } = $props();
 	let nameInput = $state<HTMLInputElement>();
 	let modal = $state(false);
 	let editing = $state<SceneSummary>();
@@ -29,7 +29,7 @@
 	{#if scenes.length}
 		<div class="cards">
 			{#each scenes as scene (scene.id)}
-				<article>
+				<article class:current={scene.id === currentId}>
 					<h2>{scene.name}</h2>
 					<p>{scene.width}×{scene.height} · {scene.fps}fps · {new Date(scene.updated).toLocaleString()}</p>
 					<div><button class="primary" onclick={() => open(scene.id)}>Open</button><button onclick={() => duplicate(scene.id)}>Duplicate</button><button onclick={() => show(scene)}>Rename</button><button class="danger" onclick={() => remove(scene.id)}>Delete</button></div>
@@ -57,6 +57,7 @@
 	h1 { margin: 0 auto 0 0; font-size: 22px; }
 	.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 	article { padding: 15px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
+	article.current { border-color: var(--accent); box-shadow: 0 0 0 2px rgb(142 184 220 / .35); }
 	h2 { margin: 0 0 6px; font-size: 15px; }
 	p { margin: 0 0 12px; color: var(--dim); font: 11px ui-monospace, monospace; }
 	article div { display: flex; flex-wrap: wrap; gap: 6px; }

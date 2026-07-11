@@ -265,7 +265,7 @@
 	{#if view === 'editor'}
 		<EditorWorkspace {editor} bind:mapApi {playing} busy={previewBusy} {previewMode} previewReady={Boolean(previewSignature)} onpreview={togglePreview} onplay={play} onstep={step} />
 	{:else if view === 'scenes'}
-		<ScenesPage {scenes} {open} {create} {duplicate} {rename} remove={removeScene} importMoves={importMoves} />
+		<ScenesPage {scenes} currentId={editor.sceneId} {open} {create} {duplicate} {rename} remove={removeScene} importMoves={importMoves} />
 	{:else if view === 'queue'}
 		<RenderQueuePage jobs={renders} refresh={() => renderQuery.refresh()} remove={removeRender} stop={stopRender} {retry} />
 	{:else}

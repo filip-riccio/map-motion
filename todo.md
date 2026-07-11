@@ -9,7 +9,7 @@
   - Keep Play disabled until the preview is ready, then visibly highlight it as available.
   - In preview mode, let Play/Pause control map movement, show the moving playhead over the keyframe timeline, and provide frame-by-frame step controls.
 - [x] Make Pick Coordinates for a move keyframe leave the preview map view unchanged and place only the small numbered marker at the clicked location.
-- [ ] Highlight the currently open scene with a blue ring on the scene selection page.
+- [x] Highlight the currently open scene with a blue ring on the scene selection page.
 - [ ] Prevent the map from flashing when returning to the Editor, preferably by caching or preserving the map instance/state instead of recreating it.
 - [ ] Give Preview priority over queued and active final renders by stopping the current render when a preview starts.
 - [ ] Implement resumable final rendering so an interrupted render resumes from where it left off after the preview completes.
