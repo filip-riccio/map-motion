@@ -1,10 +1,11 @@
 <script lang="ts">
-	import type { EditorState } from '$lib/editor.svelte';
+	import type { EditorState } from '$lib/editor/state.svelte';
 
-	let { state, pick, useZoom }: { state: EditorState; pick: () => void; useZoom: () => void } = $props();
+	let { editor, pick, useZoom }: { editor: EditorState; pick: () => void; useZoom: () => void } = $props();
 	const px = (x: number) => 20 + x * 200;
 	const py = (y: number) => 150 - (y + 1) * 40;
-	let curve = $derived(state.selectedKey.ease);
+	// Svelte 5: $derived stays synchronized with whichever keyframe is selected.
+	let curve = $derived(editor.selectedKey.ease);
 	let path = $derived(`M20,${py(0)} C${px(curve[0])},${py(curve[1])} ${px(curve[2])},${py(curve[3])} 220,${py(1)}`);
 
 	function dragHandle(event: PointerEvent, index: 0 | 2) {
@@ -25,17 +26,17 @@
 
 <aside>
 	<section>
-		<header><strong>Selected keyframe</strong><span class:move={state.selected.track === 'move'} class:zoom={state.selected.track === 'zoom'}>{state.selected.track}</span></header>
-		<label>Frame<input type="number" value={state.selectedKey.frame} onchange={(event) => state.setFrame(Number(event.currentTarget.value))} /></label>
-		{#if state.selected.track === 'move' && 'lon' in state.selectedKey}
+		<header><strong>Selected keyframe</strong><span class:move={editor.selected.track === 'move'} class:zoom={editor.selected.track === 'zoom'}>{editor.selected.track}</span></header>
+		<label>Frame<input type="number" value={editor.selectedKey.frame} onchange={(event) => editor.setFrame(Number(event.currentTarget.value))} /></label>
+		{#if editor.selected.track === 'move' && 'lon' in editor.selectedKey}
 			<div class="fields">
-				<label>Longitude<input type="number" step="0.000001" bind:value={state.selectedKey.lon} /></label>
-				<label>Latitude<input type="number" step="0.000001" bind:value={state.selectedKey.lat} /></label>
+				<label>Longitude<input type="number" step="0.000001" bind:value={editor.selectedKey.lon} /></label>
+				<label>Latitude<input type="number" step="0.000001" bind:value={editor.selectedKey.lat} /></label>
 			</div>
-			<div class="actions"><button onclick={pick}>Pick coordinates</button><button class="danger" onclick={() => state.removeSelected()}>Delete</button></div>
-		{:else if 'zoom' in state.selectedKey}
-			<label>Zoom<input type="number" step="0.01" bind:value={state.selectedKey.zoom} /></label>
-			<div class="actions"><button onclick={useZoom}>Use map zoom</button><button class="danger" onclick={() => state.removeSelected()}>Delete</button></div>
+			<div class="actions"><button onclick={pick}>Pick coordinates</button><button class="danger" onclick={() => editor.removeSelected()}>Delete</button></div>
+		{:else if 'zoom' in editor.selectedKey}
+			<label>Zoom<input type="number" step="0.01" bind:value={editor.selectedKey.zoom} /></label>
+			<div class="actions"><button onclick={useZoom}>Use map zoom</button><button class="danger" onclick={() => editor.removeSelected()}>Delete</button></div>
 		{/if}
 	</section>
 	<section>

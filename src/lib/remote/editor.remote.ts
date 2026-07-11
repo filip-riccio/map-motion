@@ -21,6 +21,8 @@ const settings = {
 const sceneInput = v.object({ name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(80)), moves, ...settings });
 const id = v.pipe(v.string(), v.regex(/^[a-zA-Z0-9_-]{1,80}$/));
 
+// SvelteKit remote functions generate the typed browser transport from these
+// server-only queries and commands; Valibot schemas validate every command input.
 export const listScenes = query(async () => readScenes());
 export const getScene = query(id, async (sceneId) => {
 	const scene = await readScene(sceneId);

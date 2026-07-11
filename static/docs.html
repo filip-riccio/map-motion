@@ -58,7 +58,7 @@
 <article class="card"><h3>Queries</h3><ul><li><code>listScenes</code> and <code>getScene</code></li><li><code>listRenders</code></li><li><code>getPreviewProgress</code></li></ul></article>
 <article class="card green"><h3>Commands</h3><ul><li><code>createScene</code>, <code>updateScene</code>, <code>deleteScene</code></li><li><code>enqueueRender</code>, <code>deleteRender</code></li><li><code>buildPreview</code></li></ul></article>
 </div>
-<pre class="code">// src/lib/editor.remote.ts
+<pre class="code">// src/lib/remote/editor.remote.ts
 export const listScenes = query(async () =&gt; readScenes());
 export const createScene = command(sceneInput, async (input) =&gt; saveScene(input));
 export const enqueueRender = command(renderInput, async (input) =&gt; enqueue(input));</pre>
@@ -119,8 +119,8 @@ Map PNG sequence ───────────→ Merge</pre>
 <thead><tr><th>Path</th><th>Purpose</th></tr></thead>
 <tbody>
 <tr><td><code>src/routes/+page.svelte</code></td><td>Application shell, navigation, preview lifecycle, scene actions, and queue actions.</td></tr>
-<tr><td><code>src/lib/editor.svelte.ts</code></td><td>Svelte 5 rune state, interpolation, track editing, and JSON export.</td></tr>
-<tr><td><code>src/lib/editor.remote.ts</code></td><td>Experimental query/command declarations and Valibot schemas.</td></tr>
+<tr><td><code>src/lib/editor/state.svelte.ts</code></td><td>Svelte 5 rune state, interpolation, track editing, and JSON export.</td></tr>
+<tr><td><code>src/lib/remote/editor.remote.ts</code></td><td>Experimental query/command declarations and Valibot schemas.</td></tr>
 <tr><td><code>src/lib/server/render.ts</code></td><td>Camera sampling, Chromium rendering, tile crossfade, FFmpeg, ZIP, and Fusion metadata.</td></tr>
 <tr><td><code>src/lib/server/queue.ts</code></td><td>Serialized final queue, preview lock, progress, and persisted job state.</td></tr>
 <tr><td><code>src/lib/server/storage.ts</code></td><td>Atomic JSON scene/job storage and safe identifier handling.</td></tr>

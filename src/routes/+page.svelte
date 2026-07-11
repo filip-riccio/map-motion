@@ -1,23 +1,24 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { EditorState, DEFAULT_EASE, type Track } from '$lib/editor.svelte';
-	import MapEditor, { type MapApi } from '$lib/components/MapEditor.svelte';
-	import Timeline from '$lib/components/Timeline.svelte';
-	import Inspector from '$lib/components/Inspector.svelte';
-	import Scenes from '$lib/components/Scenes.svelte';
-	import RenderQueue from '$lib/components/RenderQueue.svelte';
-	import Settings from '$lib/components/Settings.svelte';
+	import { EditorState, DEFAULT_EASE } from '$lib/editor/state.svelte';
+	import AppHeader, { type View } from '$lib/components/AppHeader.svelte';
+	import EditorWorkspace from '$lib/components/editor/EditorWorkspace.svelte';
+	import type { MapApi } from '$lib/components/editor/MapEditor.svelte';
+	import RenderQueuePage from '$lib/components/pages/RenderQueuePage.svelte';
+	import ScenesPage from '$lib/components/pages/ScenesPage.svelte';
+	import SettingsPage from '$lib/components/pages/SettingsPage.svelte';
 	import type { SceneSummary } from '$lib/types';
 	import {
 		buildPreview, createScene, deleteRender, deleteScene, enqueueRender,
 		getPreviewProgress, getScene, listRenders, listScenes, updateScene
-	} from '$lib/editor.remote';
+	} from '$lib/remote/editor.remote';
 
 	const editor = new EditorState();
 	const sceneQuery = listScenes();
 	const renderQuery = listRenders();
 	const previewQuery = getPreviewProgress();
-	let view = $state<'editor' | 'scenes' | 'queue' | 'settings'>('editor');
+	// Svelte 5 runes keep local orchestration state colocated with this route.
+	let view = $state<View>('editor');
 	let mapApi = $state<MapApi>();
 	let playing = $state(false);
 	let previewBusy = $state(false);
@@ -155,24 +156,23 @@
 <svelte:head><title>Map move — Svelte</title></svelte:head>
 
 <div class="app">
-	<header class="topbar">
-		<strong>Map move</strong>
-		<nav>{#each ['editor', 'scenes', 'queue', 'settings'] as item}<button class:active={view === item} onclick={() => view = item as typeof view}>{item === 'queue' ? 'Render queue' : item[0].toUpperCase() + item.slice(1)}</button>{/each}<a href="/docs.html" target="_blank" rel="noreferrer">Docs</a></nav>
-		{#if view === 'editor'}
-			<div class="actions"><span>{editor.sceneName}</span><button onclick={save}>Save</button>{#if status}<small>{status}</small>{/if}{#if previewBusy}<div class="job"><span>{progressStage} · {Math.round(progress * 100)}%</span><progress max="1" value={progress}></progress></div>{/if}<label class="button">Import<input hidden type="file" accept="application/json,.json" onchange={importMoves} /></label><button onclick={download}>Download JSON</button><button class="primary" onclick={queueRender}>Render</button></div>
-		{/if}
-	</header>
+	<AppHeader bind:view>
+		{#snippet actions()}
+			{#if view === 'editor'}
+				<div class="actions"><span>{editor.sceneName}</span><button onclick={save}>Save</button>{#if status}<small>{status}</small>{/if}{#if previewBusy}<div class="job"><span>{progressStage} · {Math.round(progress * 100)}%</span><progress max="1" value={progress}></progress></div>{/if}<label class="button">Import<input hidden type="file" accept="application/json,.json" onchange={importMoves} /></label><button onclick={download}>Download JSON</button><button class="primary" onclick={queueRender}>Render</button></div>
+			{/if}
+		{/snippet}
+	</AppHeader>
 
-	<div class="editor" style:display={view === 'editor' ? 'grid' : 'none'}>
-		<div class="left">
-			<MapEditor {editor} register={(api) => mapApi = api} />
-			<Timeline {editor} {playing} busy={previewBusy} onplay={play} onadd={(track: Track) => editor.add(track, mapApi?.camera() ?? editor.camera())} />
-		</div>
-		<Inspector state={editor} pick={() => mapApi?.pick()} useZoom={() => { if (mapApi && 'zoom' in editor.selectedKey) editor.selectedKey.zoom = mapApi.camera().zoom; }} />
-	</div>
-	{#if view === 'scenes'}<Scenes {scenes} {open} {create} {duplicate} {rename} remove={removeScene} />{/if}
-	{#if view === 'queue'}<RenderQueue jobs={renders} refresh={() => renderQuery.refresh()} remove={removeRender} />{/if}
-	{#if view === 'settings'}<Settings state={editor} />{/if}
+	{#if view === 'editor'}
+		<EditorWorkspace {editor} bind:mapApi {playing} busy={previewBusy} onplay={play} />
+	{:else if view === 'scenes'}
+		<ScenesPage {scenes} {open} {create} {duplicate} {rename} remove={removeScene} />
+	{:else if view === 'queue'}
+		<RenderQueuePage jobs={renders} refresh={() => renderQuery.refresh()} remove={removeRender} />
+	{:else}
+		<SettingsPage {editor} />
+	{/if}
 </div>
 
 <style>
@@ -186,17 +186,10 @@
 	:global(button.danger) { color: #e89b92; }
 	:global(input) { padding: 7px 8px; border: 1px solid var(--line); border-radius: 4px; background: #101214; color: var(--text); font: 12px ui-monospace, monospace; }
 	.app { display: grid; grid-template-rows: 48px minmax(0, 1fr); height: 100vh; }
-	.topbar { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
-	nav { display: flex; gap: 3px; margin-right: auto; }
-	nav button, nav a { border-color: transparent; background: transparent; color: var(--dim); text-transform: capitalize; }
-	nav a { padding: 7px 10px; border: 1px solid transparent; border-radius: 5px; text-decoration: none; }
-	nav button.active, nav a:hover { border-color: var(--line); background: var(--raised); color: var(--text); }
 	.actions { display: flex; align-items: center; gap: 8px; }
 	.actions > span { max-width: 150px; overflow: hidden; color: var(--dim); white-space: nowrap; text-overflow: ellipsis; }
 	.actions small { color: var(--dim); }
 	.job { width: 140px; color: var(--dim); font: 10px ui-monospace, monospace; }
 	.job progress { display: block; width: 100%; height: 5px; accent-color: var(--accent); }
-	.editor { min-height: 0; grid-template-columns: minmax(0, 1fr) 320px; }
-	.left { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(250px, 1fr) 238px; }
-	@media (max-width: 800px) { .actions span, .actions small { display: none; } .editor { grid-template-columns: 1fr; } .editor > :global(aside) { display: none; } }
+	@media (max-width: 800px) { .actions span, .actions small { display: none; } }
 </style>

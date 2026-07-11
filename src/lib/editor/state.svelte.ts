@@ -54,6 +54,8 @@ function sample<T extends EditorMoveKey | EditorZoomKey, K extends 'lon' | 'lat'
 	return Object.fromEntries(properties.map((property) => [property, Number((sorted.at(-1)! as unknown as Record<string, unknown>)[property])])) as Record<K, number>;
 }
 
+// Svelte 5 rune class: fields remain deeply reactive when this instance is passed
+// through ordinary component props—no store wrappers or subscriptions required.
 export class EditorState {
 	frames = $state(360);
 	current = $state(0);
@@ -73,6 +75,7 @@ export class EditorState {
 	sceneName = $state('Unsaved scene');
 	onion = $state({ src: '', enabled: false, opacity: 0.35, scale: 1 });
 
+	// Reads from $state are tracked automatically by callers and component templates.
 	get selectedKey() {
 		return this[this.selected.track].find((key) => key.id === this.selected.id)!;
 	}

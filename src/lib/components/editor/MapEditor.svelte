@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 	import 'maplibre-gl/dist/maplibre-gl.css';
-	import type { EditorState } from '$lib/editor.svelte';
+	import type { EditorState } from '$lib/editor/state.svelte';
 	import type { Camera } from '$lib/types';
 
 	export type MapApi = {
@@ -12,7 +12,8 @@
 		pause(): void;
 	};
 
-	let { editor, register }: { editor: EditorState; register: (api: MapApi) => void } = $props();
+	// Svelte 5: expose the imperative MapLibre edge through a bindable prop.
+	let { editor, api = $bindable() }: { editor: EditorState; api?: MapApi } = $props();
 	let container: HTMLDivElement;
 	let video: HTMLVideoElement;
 	let guide: HTMLDivElement;
@@ -121,11 +122,12 @@
 			observer = new ResizeObserver(() => { map?.resize(); frameGuide(); });
 			observer.observe(container);
 			frameGuide();
-			register({ camera, pick, play, pause });
+			api = { camera, pick, play, pause };
 		})();
 		return () => { disposed = true; observer?.disconnect(); markers.forEach((marker) => marker.remove()); map?.remove(); };
 	});
 
+	// Svelte 5 effects bridge deeply reactive editor state into MapLibre's imperative API.
 	$effect(() => {
 		const next = editor.camera(editor.current);
 		if (map?.loaded() && !picking && !playing) map.jumpTo({ center: [next.lon, next.lat], zoom: next.zoom });

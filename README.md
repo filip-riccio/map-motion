@@ -41,9 +41,27 @@ HOST=0.0.0.0 PORT=5174 npm start
 - Persistent final-render queue with downloadable PNG ZIP, MP4, camera JSON,
   moves JSON, and Fusion Lua importer
 
+## Source layout
+
+```text
+src/lib/
+├── components/
+│   ├── editor/       # Map, timeline, inspector, and workspace
+│   └── pages/        # Scenes, render queue, and settings screens
+├── editor/           # Svelte 5 rune state and camera interpolation
+├── remote/           # Browser/server remote-function boundary
+├── server/           # Storage, rendering, and persistent queue
+└── types.ts          # Shared domain types
+src/routes/           # App shell and generated-asset endpoint
+static/                # Map style and architecture document
+```
+
+The route owns application orchestration; components own presentation and local
+interaction; the rune state owns editor behavior; server modules own I/O.
+
 ## Remote functions
 
-`src/lib/editor.remote.ts` is the server boundary. Its `query` and `command`
+`src/lib/remote/editor.remote.ts` is the server boundary. Its `query` and `command`
 exports replace the handwritten HTTP API:
 
 - scene queries and mutations

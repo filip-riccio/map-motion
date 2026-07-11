@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { EditorState, Track } from '$lib/editor.svelte';
+	import type { EditorState, Track } from '$lib/editor/state.svelte';
 
 	let {
 		editor,

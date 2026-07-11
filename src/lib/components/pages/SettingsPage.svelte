@@ -1,19 +1,19 @@
 <script lang="ts">
-	import type { EditorState } from '$lib/editor.svelte';
-	let { state }: { state: EditorState } = $props();
+	import type { EditorState } from '$lib/editor/state.svelte';
+	let { editor }: { editor: EditorState } = $props();
 
 	function image(event: Event) {
 		const file = (event.currentTarget as HTMLInputElement).files?.[0];
 		if (!file) return;
-		if (state.onion.src) URL.revokeObjectURL(state.onion.src);
-		state.onion.src = URL.createObjectURL(file);
-		state.onion.enabled = true;
+		if (editor.onion.src) URL.revokeObjectURL(editor.onion.src);
+		editor.onion.src = URL.createObjectURL(file);
+		editor.onion.enabled = true;
 	}
 
 	function clear() {
-		if (state.onion.src) URL.revokeObjectURL(state.onion.src);
-		state.onion.src = '';
-		state.onion.enabled = false;
+		if (editor.onion.src) URL.revokeObjectURL(editor.onion.src);
+		editor.onion.src = '';
+		editor.onion.enabled = false;
 	}
 </script>
 
@@ -23,17 +23,17 @@
 		<article>
 			<h2>Final output</h2>
 			<div class="fields">
-				<label>Width<input type="number" min="64" max="7680" step="2" bind:value={state.settings.width} /></label>
-				<label>Height<input type="number" min="64" max="4320" step="2" bind:value={state.settings.height} /></label>
-				<label>FPS<input type="number" min="1" max="120" bind:value={state.settings.fps} /></label>
+				<label>Width<input type="number" min="64" max="7680" step="2" bind:value={editor.settings.width} /></label>
+				<label>Height<input type="number" min="64" max="4320" step="2" bind:value={editor.settings.height} /></label>
+				<label>FPS<input type="number" min="1" max="120" bind:value={editor.settings.fps} /></label>
 			</div>
 		</article>
 		<article>
 			<h2>Onion skin</h2>
 			<input type="file" accept="image/*" onchange={image} />
-			{#if state.onion.src}
-				<label>Opacity <input type="range" min="0" max="1" step="0.01" bind:value={state.onion.opacity} /> {Math.round(state.onion.opacity * 100)}%</label>
-				<label>Scale <input type="range" min="0.1" max="3" step="0.01" bind:value={state.onion.scale} /> {state.onion.scale.toFixed(2)}×</label>
+			{#if editor.onion.src}
+				<label>Opacity <input type="range" min="0" max="1" step="0.01" bind:value={editor.onion.opacity} /> {Math.round(editor.onion.opacity * 100)}%</label>
+				<label>Scale <input type="range" min="0.1" max="3" step="0.01" bind:value={editor.onion.scale} /> {editor.onion.scale.toFixed(2)}×</label>
 				<button onclick={clear}>Clear</button>
 			{/if}
 		</article>
