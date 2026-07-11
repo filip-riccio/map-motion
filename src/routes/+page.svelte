@@ -204,7 +204,7 @@
 		await enqueueRender({ sceneId: editor.sceneId, sceneName: editor.sceneName, ...payload() });
 		await renderQuery.refresh();
 		status = 'Final render queued';
-		view = 'queue';
+		setTimeout(() => { if (status === 'Final render queued') status = ''; }, 3000);
 	}
 
 	async function removeRender(id: string) {

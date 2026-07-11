@@ -15,7 +15,7 @@
 - [x] Implement resumable final rendering so an interrupted render resumes from where it left off after the preview completes.
 - [x] Add cleanup for generated preview renders, including a way to remove stale preview files without deleting the currently playable preview.
 - [x] Make Backspace delete the selected keyframe.
-- [ ] Prevent the Render button from navigating to the Render Queue; queue the render in the background and show a brief toast confirming it was added.
+- [x] Prevent the Render button from navigating to the Render Queue; queue the render in the background and show a brief toast confirming it was added.
 - [ ] Add a badge to the Render Queue navigation item indicating queued or active renders.
 - [ ] When creating a new scene, ask for duration, resolution, and FPS, with the current defaults pre-populated.
 
