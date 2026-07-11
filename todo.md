@@ -17,7 +17,7 @@
 - [x] Make Backspace delete the selected keyframe.
 - [x] Prevent the Render button from navigating to the Render Queue; queue the render in the background and show a brief toast confirming it was added.
 - [x] Add a badge to the Render Queue navigation item indicating queued or active renders.
-- [ ] When creating a new scene, ask for duration, resolution, and FPS, with the current defaults pre-populated.
+- [x] When creating a new scene, ask for duration, resolution, and FPS, with the current defaults pre-populated.
 
 ## Risks
 

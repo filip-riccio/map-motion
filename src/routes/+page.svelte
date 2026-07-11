@@ -106,13 +106,14 @@
 		previewSignature = '';
 	}
 
-	async function create(name: string) {
+	async function create(options: { name: string; duration: number; width: number; height: number; fps: number }) {
 		await save();
 		const camera = mapApi?.camera() ?? editor.camera();
+		const frames = Math.max(1, Math.round(options.duration * options.fps));
 		const scene = await createScene({
-			name,
-			moves: { version: 1, frames: 360, move: [{ frame: 0, lon: camera.lon, lat: camera.lat, ease: [...DEFAULT_EASE] }], zoom: [{ frame: 0, zoom: camera.zoom, ease: [...DEFAULT_EASE] }] },
-			...editor.settings
+			name: options.name,
+			moves: { version: 1, frames, move: [{ frame: 0, lon: camera.lon, lat: camera.lat, ease: [...DEFAULT_EASE] }], zoom: [{ frame: 0, zoom: camera.zoom, ease: [...DEFAULT_EASE] }] },
+			width: options.width, height: options.height, fps: options.fps
 		});
 		await sceneQuery.refresh();
 		await open(scene.id);
@@ -278,7 +279,7 @@
 		<EditorWorkspace {editor} bind:mapApi {playing} busy={previewBusy} {previewMode} previewReady={Boolean(previewSignature)} onpreview={togglePreview} onplay={play} onstep={step} />
 	</div>
 	{#if view === 'scenes'}
-		<ScenesPage {scenes} currentId={editor.sceneId} {open} {create} {duplicate} {rename} remove={removeScene} importMoves={importMoves} />
+		<ScenesPage {scenes} currentId={editor.sceneId} defaults={{ ...editor.settings, frames: editor.frames }} {open} {create} {duplicate} {rename} remove={removeScene} importMoves={importMoves} />
 	{:else if view === 'queue'}
 		<RenderQueuePage jobs={renders} refresh={() => renderQuery.refresh()} remove={removeRender} stop={stopRender} {retry} />
 	{:else if view === 'settings'}
