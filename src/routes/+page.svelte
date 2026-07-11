@@ -9,8 +9,8 @@
 	import SettingsPage from '$lib/components/pages/SettingsPage.svelte';
 	import type { SceneSummary } from '$lib/types';
 	import {
-		buildPreview, createScene, deleteRender, deleteScene, enqueueRender,
-		getPreviewProgress, getScene, listRenders, listScenes, updateScene
+		buildPreview, cancelRender, createScene, deleteRender, deleteScene, enqueueRender,
+		getPreviewProgress, getScene, listRenders, listScenes, retryRender, updateScene
 	} from '$lib/remote/editor.remote';
 
 	const editor = new EditorState();
@@ -28,44 +28,107 @@
 	let progressStage = $state('');
 	let scenes = $derived(sceneQuery.current ?? []);
 	let renders = $derived(renderQuery.current ?? []);
+	type Snapshot = ReturnType<typeof payload>;
+	type History = { entries: string[]; index: number };
+	const histories = new Map<string, History>();
+	let historyTimer: ReturnType<typeof setTimeout>;
+	let savedSignature = '';
+	let saving: Promise<void> | undefined;
 
 	const payload = () => ({ moves: editor.export(), ...editor.settings });
 	const scenePayload = (name = editor.sceneName) => ({ name, ...payload() });
+	const historyKey = () => editor.sceneId ?? '__startup__';
+	const untitledName = () => {
+		const used = new Set(scenes.map((scene) => scene.name));
+		for (let number = 1; ; number += 1) if (!used.has(`Untitled ${number}`)) return `Untitled ${number}`;
+	};
 
-	async function save() {
-		try {
+	function checkpoint() {
+		clearTimeout(historyTimer);
+		const value = JSON.stringify(payload());
+		const key = historyKey();
+		const history = histories.get(key) ?? { entries: [], index: -1 };
+		if (history.entries[history.index] === value) return;
+		history.entries.splice(history.index + 1);
+		history.entries.push(value);
+		if (history.entries.length > 100) history.entries.shift();
+		history.index = history.entries.length - 1;
+		histories.set(key, history);
+	}
+
+	function travel(offset: number) {
+		checkpoint();
+		const history = histories.get(historyKey());
+		if (!history) return;
+		const index = Math.max(0, Math.min(history.entries.length - 1, history.index + offset));
+		if (index === history.index) return;
+		history.index = index;
+		const snapshot = JSON.parse(history.entries[index]) as Snapshot;
+		editor.load({ ...snapshot, id: editor.sceneId ?? undefined, name: editor.sceneName });
+		previewSignature = '';
+	}
+
+	async function save(showStatus = false) {
+		checkpoint();
+		const signature = JSON.stringify(scenePayload());
+		if (editor.sceneId && signature === savedSignature) return;
+		if (saving) await saving;
+		saving = (async () => {
 			if (!editor.sceneId) {
-				const name = prompt('Scene name', editor.sceneName === 'Unsaved scene' ? 'New scene' : editor.sceneName);
-				if (!name) return;
-				const scene = await createScene(scenePayload(name));
+				editor.sceneName = untitledName();
+				const oldKey = historyKey();
+				const scene = await createScene(scenePayload());
 				editor.sceneId = scene.id;
 				editor.sceneName = scene.name;
+				const history = histories.get(oldKey);
+				if (history) { histories.delete(oldKey); histories.set(scene.id, history); }
 			} else {
 				const scene = await updateScene({ id: editor.sceneId, ...scenePayload() });
 				editor.sceneName = scene.name;
 			}
+			savedSignature = JSON.stringify(scenePayload());
 			await sceneQuery.refresh();
-			status = 'Scene saved';
-		} catch (error) { alert(error instanceof Error ? error.message : String(error)); }
+			if (showStatus) status = 'Scene saved';
+		})().finally(() => saving = undefined);
+		try { await saving; } catch (error) { status = error instanceof Error ? error.message : String(error); }
 	}
 
 	async function open(id: string) {
-		editor.load(await getScene(id));
+		await save();
+		const scene = await getScene(id);
+		const history = histories.get(id);
+		if (history) editor.load({ ...(JSON.parse(history.entries[history.index]) as Snapshot), id: scene.id, name: scene.name });
+		else { editor.load(scene); checkpoint(); }
+		savedSignature = JSON.stringify(scenePayload());
 		view = 'editor';
 		previewSignature = '';
 	}
 
 	async function create() {
-		const name = prompt('Scene name', 'New scene');
-		if (!name) return;
+		await save();
 		const camera = mapApi?.camera() ?? editor.camera();
 		const scene = await createScene({
-			name,
+			name: untitledName(),
 			moves: { version: 1, frames: 360, move: [{ frame: 0, lon: camera.lon, lat: camera.lat, ease: [...DEFAULT_EASE] }], zoom: [{ frame: 0, zoom: camera.zoom, ease: [...DEFAULT_EASE] }] },
 			...editor.settings
 		});
 		await sceneQuery.refresh();
 		await open(scene.id);
+	}
+
+	async function importMoves(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+		try {
+			await save();
+			const imported = JSON.parse(await file.text()) as { moves?: Snapshot['moves']; width?: number; height?: number; fps?: number };
+			const moves = imported.moves ?? imported as unknown as Snapshot['moves'];
+			const scene = await createScene({ name: untitledName(), moves, width: imported.width ?? editor.settings.width, height: imported.height ?? editor.settings.height, fps: imported.fps ?? editor.settings.fps });
+			await sceneQuery.refresh();
+			await open(scene.id);
+		} catch (error) { alert(error instanceof Error ? error.message : String(error)); }
+		finally { input.value = ''; }
 	}
 
 	async function duplicate(id: string) {
@@ -140,16 +203,33 @@
 		setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 	}
 
-	async function importMoves(event: Event) {
-		const file = (event.currentTarget as HTMLInputElement).files?.[0];
-		if (!file) return;
-		editor.load({ moves: JSON.parse(await file.text()) });
-		previewSignature = '';
+	async function stopRender(id: string) {
+		await cancelRender(id);
+		await renderQuery.refresh();
 	}
 
+	async function retry(id: string) {
+		await retryRender(id);
+		await renderQuery.refresh();
+	}
+
+	$effect(() => {
+		JSON.stringify(payload());
+		clearTimeout(historyTimer);
+		historyTimer = setTimeout(checkpoint, 200);
+	});
+
 	onMount(() => {
-		const timer = setInterval(() => { if (view === 'queue') void renderQuery.refresh(); }, 1000);
-		return () => clearInterval(timer);
+		void save();
+		const poll = setInterval(() => { if (view === 'queue') void renderQuery.refresh(); }, 1000);
+		const autosave = setInterval(() => void save(), 5000);
+		const keyboard = (event: KeyboardEvent) => {
+			if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return;
+			event.preventDefault();
+			travel(event.shiftKey ? 1 : -1);
+		};
+		addEventListener('keydown', keyboard);
+		return () => { clearInterval(poll); clearInterval(autosave); clearTimeout(historyTimer); removeEventListener('keydown', keyboard); };
 	});
 </script>
 
@@ -159,7 +239,7 @@
 	<AppHeader bind:view>
 		{#snippet actions()}
 			{#if view === 'editor'}
-				<div class="actions"><span>{editor.sceneName}</span><button onclick={save}>Save</button>{#if status}<small>{status}</small>{/if}{#if previewBusy}<div class="job"><span>{progressStage} · {Math.round(progress * 100)}%</span><progress max="1" value={progress}></progress></div>{/if}<label class="button">Import<input hidden type="file" accept="application/json,.json" onchange={importMoves} /></label><button onclick={download}>Download JSON</button><button class="primary" onclick={queueRender}>Render</button></div>
+				<div class="actions"><span>{editor.sceneName}</span><button onclick={() => save(true)}>Save</button>{#if status}<small>{status}</small>{/if}{#if previewBusy}<div class="job"><span>{progressStage} · {Math.round(progress * 100)}%</span><progress max="1" value={progress}></progress></div>{/if}<button onclick={download}>Download JSON</button><button class="primary" onclick={queueRender}>Render</button></div>
 			{/if}
 		{/snippet}
 	</AppHeader>
@@ -167,9 +247,9 @@
 	{#if view === 'editor'}
 		<EditorWorkspace {editor} bind:mapApi {playing} busy={previewBusy} onplay={play} />
 	{:else if view === 'scenes'}
-		<ScenesPage {scenes} {open} {create} {duplicate} {rename} remove={removeScene} />
+		<ScenesPage {scenes} {open} {create} {duplicate} {rename} remove={removeScene} importMoves={importMoves} />
 	{:else if view === 'queue'}
-		<RenderQueuePage jobs={renders} refresh={() => renderQuery.refresh()} remove={removeRender} />
+		<RenderQueuePage jobs={renders} refresh={() => renderQuery.refresh()} remove={removeRender} stop={stopRender} {retry} />
 	{:else}
 		<SettingsPage {editor} />
 	{/if}

@@ -113,8 +113,8 @@ export class EditorState {
 	setFrame(value: number) {
 		const key = this.selectedKey;
 		const used = new Set(this[this.selected.track].filter((item) => item.id !== key.id).map((item) => item.frame));
-		let frame = Math.max(0, Math.min(this.frames - 1, Math.round(value)));
-		while (used.has(frame) && frame < this.frames - 1) frame += 1;
+		const frame = Math.max(0, Math.min(this.frames - 1, Math.round(value)));
+		if (used.has(frame)) return;
 		key.frame = frame;
 		this.current = frame;
 	}

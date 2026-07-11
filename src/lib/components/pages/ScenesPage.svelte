@@ -1,10 +1,10 @@
 <script lang="ts">
 	import type { SceneSummary } from '$lib/types';
-	let { scenes, open, create, duplicate, rename, remove }: { scenes: SceneSummary[]; open: (id: string) => void; create: () => void; duplicate: (id: string) => void; rename: (scene: SceneSummary) => void; remove: (id: string) => void } = $props();
+	let { scenes, open, create, duplicate, rename, remove, importMoves }: { scenes: SceneSummary[]; open: (id: string) => void; create: () => void; duplicate: (id: string) => void; rename: (scene: SceneSummary) => void; remove: (id: string) => void; importMoves: (event: Event) => void } = $props();
 </script>
 
 <section class="page">
-	<header><h1>Scenes</h1><button class="primary" onclick={create}>New scene</button></header>
+	<header><h1>Scenes</h1><label class="button">Import JSON<input hidden type="file" accept="application/json,.json" onchange={importMoves} /></label><button class="primary" onclick={create}>New scene</button></header>
 	{#if scenes.length}
 		<div class="cards">
 			{#each scenes as scene (scene.id)}

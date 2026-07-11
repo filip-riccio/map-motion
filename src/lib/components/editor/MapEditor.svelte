@@ -134,7 +134,7 @@
 	});
 
 	$effect(() => {
-		editor.move.map((key) => [key.id, key.lon, key.lat, editor.selected.id]);
+		editor.move.map((key) => [key.id, key.frame, key.lon, key.lat, editor.selected.id]);
 		redrawMarkers();
 	});
 

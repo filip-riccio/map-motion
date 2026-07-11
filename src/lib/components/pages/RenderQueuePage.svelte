@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { RenderJob } from '$lib/types';
-	let { jobs, refresh, remove }: { jobs: RenderJob[]; refresh: () => void; remove: (id: string) => void } = $props();
+	let { jobs, refresh, remove, stop, retry }: { jobs: RenderJob[]; refresh: () => void; remove: (id: string) => void; stop: (id: string) => void; retry: (id: string) => void } = $props();
 	const asset = (job: RenderJob, name: string) => `/assets/renders/${job.id}/${name}`;
 </script>
 
@@ -18,6 +18,8 @@
 						<div class="assets"><a href={asset(job, 'image_sequence.zip')}>Image sequence</a><a href={asset(job, 'preview.mp4')} download>MP4</a><a href={asset(job, 'fusion_camera.lua')}>Fusion script</a><a href={asset(job, 'camera.json')}>Camera JSON</a><a href={asset(job, 'moves.json')}>Moves JSON</a></div>
 					{/if}
 					{#if job.error}<pre>{job.error}</pre>{/if}
+					{#if job.status === 'running'}<button class="danger" onclick={() => stop(job.id)}>Stop</button>{/if}
+					{#if job.status === 'failed' || job.status === 'cancelled'}<button onclick={() => retry(job.id)}>Retry as new job</button>{/if}
 					<button class="danger" disabled={job.status === 'running'} onclick={() => remove(job.id)}>Delete</button>
 				</article>
 			{/each}

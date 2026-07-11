@@ -57,14 +57,17 @@ function lodState(zoom: number) {
 	return tileZoom <= 0 ? { cap: null, opacity: 0 } : { cap: tileZoom - 1, opacity: 1 - (zoom - tileZoom) };
 }
 
-async function renderFrames(cameras: Camera[], style: object, width: number, height: number, directory: string, progress: Progress) {
+async function renderFrames(cameras: Camera[], style: object, width: number, height: number, directory: string, progress: Progress, signal?: AbortSignal) {
 	await mkdir(directory, { recursive: true });
 	const browser = await puppeteer.launch({
 		executablePath: await chromium.executablePath(),
 		args: chromium.args,
 		headless: true
 	});
+	const abort = () => void browser.close();
+	signal?.addEventListener('abort', abort, { once: true });
 	try {
+		if (signal?.aborted) throw new DOMException('Render cancelled', 'AbortError');
 		const page = await browser.newPage();
 		await page.setViewport({ width, height, deviceScaleFactor: 1 });
 		await page.setContent(`<style>html,body,#stage,.map{width:100%;height:100%;margin:0;overflow:hidden}#stage{position:relative}.map{position:absolute;inset:0}#low{opacity:0}</style><div id="stage"><div id="base" class="map"></div><div id="low" class="map"></div></div>`);
@@ -119,6 +122,7 @@ async function renderFrames(cameras: Camera[], style: object, width: number, hei
 			{ style, camera: cameras[0], lod: lodState(cameras[0].zoom) }
 		);
 		for (let frame = 0; frame < cameras.length; frame += 1) {
+			if (signal?.aborted) throw new DOMException('Render cancelled', 'AbortError');
 			if (frame) await page.evaluate(({ camera, lod }) => {
 				// @ts-expect-error page bridge
 				return window.renderCamera(camera, lod);
@@ -127,13 +131,16 @@ async function renderFrames(cameras: Camera[], style: object, width: number, hei
 			progress(0.02 + 0.86 * (frame + 1) / cameras.length, 'Rendering map frames');
 		}
 	} finally {
+		signal?.removeEventListener('abort', abort);
 		await browser.close();
 	}
 }
 
-function run(command: string, args: string[], onLine?: (line: string) => void) {
+function run(command: string, args: string[], onLine?: (line: string) => void, signal?: AbortSignal) {
 	return new Promise<void>((resolvePromise, reject) => {
 		const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+		const abort = () => child.kill('SIGTERM');
+		signal?.addEventListener('abort', abort, { once: true });
 		let error = '';
 		for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => {
 			const text = String(chunk);
@@ -141,7 +148,11 @@ function run(command: string, args: string[], onLine?: (line: string) => void) {
 			onLine?.(text);
 		});
 		child.on('error', reject);
-		child.on('close', (code) => code === 0 ? resolvePromise() : reject(Error(error || `${command} exited ${code}`)));
+		child.on('close', (code) => {
+			signal?.removeEventListener('abort', abort);
+			if (signal?.aborted) reject(new DOMException('Render cancelled', 'AbortError'));
+			else code === 0 ? resolvePromise() : reject(Error(error || `${command} exited ${code}`));
+		});
 	});
 }
 
@@ -192,7 +203,7 @@ export async function render(
 	moves: Moves,
 	settings: OutputSettings,
 	output: string,
-	options: { frames?: number; frameStep?: number; zip?: boolean } = {},
+	options: { frames?: number; frameStep?: number; zip?: boolean; signal?: AbortSignal } = {},
 	progress: Progress = () => {}
 ) {
 	const frameCount = options.frames ?? moves.frames;
@@ -205,12 +216,12 @@ export async function render(
 	const style = JSON.parse(await readFile(STYLE, 'utf8')) as object;
 	try {
 		progress(0.01, 'Preparing');
-		await renderFrames(cameras, style, settings.width, settings.height, frames, progress);
+		await renderFrames(cameras, style, settings.width, settings.height, frames, progress, options.signal);
 		progress(0.9, 'Encoding video');
 		await run('ffmpeg', ['-y', '-framerate', String(settings.fps), '-i', join(frames, 'frame_%05d.png'), '-frames:v', String(frameCount), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(temporary, 'preview.mp4')], (line) => {
 			const match = /frame=\s*(\d+)/.exec(line);
 			if (match) progress(0.9 + 0.07 * Math.min(Number(match[1]), frameCount) / frameCount, 'Encoding video');
-		});
+		}, options.signal);
 		const camera = fusionCamera(cameras, settings.width, settings.height);
 		await writeFile(join(temporary, 'camera.json'), JSON.stringify(camera, null, 2) + '\n');
 		await writeFile(join(temporary, 'fusion_camera.lua'), fusionScript(camera));

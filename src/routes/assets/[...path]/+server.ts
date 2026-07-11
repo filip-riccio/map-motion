@@ -36,6 +36,7 @@ export const GET: RequestHandler = async ({ params, request }) => {
 		if (!match) return new Response(null, { status: 416 });
 		const start = Number(match[1]);
 		const end = match[2] ? Math.min(Number(match[2]), info.size - 1) : info.size - 1;
+		if (start >= info.size || start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${info.size}` } });
 		headers.set('content-range', `bytes ${start}-${end}/${info.size}`);
 		headers.set('content-length', String(end - start + 1));
 		return new Response(Readable.toWeb(createReadStream(file, { start, end })) as ReadableStream, { status: 206, headers });

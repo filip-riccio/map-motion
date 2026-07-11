@@ -10,6 +10,7 @@ let rendering = false;
 const jobs = new Map<string, RenderJob>();
 const pending: string[] = [];
 let preview = { running: false, progress: 0, stage: 'Idle' };
+let current: { id: string; controller: AbortController } | undefined;
 
 async function load() {
 	if (loaded) return;
@@ -69,6 +70,8 @@ async function work() {
 			const job = jobs.get(id);
 			if (!job) continue;
 			await waitForRenderer();
+			const controller = new AbortController();
+			current = { id, controller };
 			try {
 				job.status = 'running';
 				job.stage = 'Preparing';
@@ -77,13 +80,16 @@ async function work() {
 					JSON.parse(await readFile(join(RENDERS, id, 'moves.json'), 'utf8')) as Moves,
 					job,
 					join(RENDERS, id),
-					{ zip: true },
+					{ zip: true, signal: controller.signal },
 					(progress, stage) => Object.assign(job, { progress, stage })
 				);
 				Object.assign(job, { status: 'complete', progress: 1, stage: 'Ready', completed: Date.now() });
 			} catch (error) {
-				Object.assign(job, { status: 'failed', progress: 0, stage: 'Failed', error: error instanceof Error ? error.message : String(error) });
+				Object.assign(job, controller.signal.aborted
+					? { status: 'cancelled', progress: 0, stage: 'Cancelled', error: 'Cancelled by user' }
+					: { status: 'failed', progress: 0, stage: 'Failed', error: error instanceof Error ? error.message : String(error) });
 			} finally {
+				current = undefined;
 				rendering = false;
 				await saveJob(job);
 			}
@@ -91,6 +97,22 @@ async function work() {
 	} finally {
 		working = false;
 	}
+}
+
+export async function cancelJob(id: string) {
+	await load();
+	const safe = safeId(id);
+	const job = jobs.get(safe);
+	if (!job || job.status !== 'running' || current?.id !== safe) throw Error('Render is not running');
+	current.controller.abort();
+}
+
+export async function retryJob(id: string) {
+	await load();
+	const previous = jobs.get(safeId(id));
+	if (!previous || !['failed', 'cancelled'].includes(previous.status)) throw Error('Only failed or cancelled renders can be retried');
+	const moves = JSON.parse(await readFile(join(RENDERS, previous.id, 'moves.json'), 'utf8')) as Moves;
+	return enqueue({ moves, sceneId: previous.sceneId, sceneName: previous.sceneName, width: previous.width, height: previous.height, fps: previous.fps });
 }
 
 export async function deleteJob(id: string) {

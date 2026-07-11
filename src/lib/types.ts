@@ -37,7 +37,7 @@ export type RenderJob = OutputSettings & {
 	sceneId: string | null;
 	sceneName: string;
 	frames: number;
-	status: 'queued' | 'running' | 'complete' | 'failed';
+	status: 'queued' | 'running' | 'complete' | 'failed' | 'cancelled';
 	progress: number;
 	stage: string;
 	created: number;
