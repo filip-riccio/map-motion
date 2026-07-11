@@ -2,7 +2,8 @@
 
 A serious Svelte 5/SvelteKit rewrite of the map-animation editor. It uses
 SvelteKit's experimental remote functions for scene storage, preview rendering,
-and the persistent final-render queue.
+and the persistent final-render queue. The detailed architecture document is
+available at `/docs.html` while the server is running.
 
 ## Stack
 

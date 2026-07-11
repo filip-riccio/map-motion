@@ -157,7 +157,7 @@
 <div class="app">
 	<header class="topbar">
 		<strong>Map move</strong>
-		<nav>{#each ['editor', 'scenes', 'queue', 'settings'] as item}<button class:active={view === item} onclick={() => view = item as typeof view}>{item === 'queue' ? 'Render queue' : item[0].toUpperCase() + item.slice(1)}</button>{/each}</nav>
+		<nav>{#each ['editor', 'scenes', 'queue', 'settings'] as item}<button class:active={view === item} onclick={() => view = item as typeof view}>{item === 'queue' ? 'Render queue' : item[0].toUpperCase() + item.slice(1)}</button>{/each}<a href="/docs.html" target="_blank" rel="noreferrer">Docs</a></nav>
 		{#if view === 'editor'}
 			<div class="actions"><span>{editor.sceneName}</span><button onclick={save}>Save</button>{#if status}<small>{status}</small>{/if}{#if previewBusy}<div class="job"><span>{progressStage} · {Math.round(progress * 100)}%</span><progress max="1" value={progress}></progress></div>{/if}<label class="button">Import<input hidden type="file" accept="application/json,.json" onchange={importMoves} /></label><button onclick={download}>Download JSON</button><button class="primary" onclick={queueRender}>Render</button></div>
 		{/if}
@@ -188,8 +188,9 @@
 	.app { display: grid; grid-template-rows: 48px minmax(0, 1fr); height: 100vh; }
 	.topbar { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
 	nav { display: flex; gap: 3px; margin-right: auto; }
-	nav button { border-color: transparent; background: transparent; color: var(--dim); text-transform: capitalize; }
-	nav button.active { border-color: var(--line); background: var(--raised); color: var(--text); }
+	nav button, nav a { border-color: transparent; background: transparent; color: var(--dim); text-transform: capitalize; }
+	nav a { padding: 7px 10px; border: 1px solid transparent; border-radius: 5px; text-decoration: none; }
+	nav button.active, nav a:hover { border-color: var(--line); background: var(--raised); color: var(--text); }
 	.actions { display: flex; align-items: center; gap: 8px; }
 	.actions > span { max-width: 150px; overflow: hidden; color: var(--dim); white-space: nowrap; text-overflow: ellipsis; }
 	.actions small { color: var(--dim); }
