@@ -247,6 +247,12 @@
 		const poll = setInterval(() => { if (view === 'queue') void renderQuery.refresh(); }, 1000);
 		const autosave = setInterval(() => void save(), 5000);
 		const keyboard = (event: KeyboardEvent) => {
+			const target = event.target as HTMLElement;
+			if (event.key === 'Backspace' && !target.closest('input, textarea, [contenteditable="true"]')) {
+				event.preventDefault();
+				editor.removeSelected();
+				return;
+			}
 			if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return;
 			event.preventDefault();
 			travel(event.shiftKey ? 1 : -1);
