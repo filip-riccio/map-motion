@@ -262,13 +262,14 @@
 		{/snippet}
 	</AppHeader>
 
-	{#if view === 'editor'}
+	<div class="editor-view" class:hidden={view !== 'editor'}>
 		<EditorWorkspace {editor} bind:mapApi {playing} busy={previewBusy} {previewMode} previewReady={Boolean(previewSignature)} onpreview={togglePreview} onplay={play} onstep={step} />
-	{:else if view === 'scenes'}
+	</div>
+	{#if view === 'scenes'}
 		<ScenesPage {scenes} currentId={editor.sceneId} {open} {create} {duplicate} {rename} remove={removeScene} importMoves={importMoves} />
 	{:else if view === 'queue'}
 		<RenderQueuePage jobs={renders} refresh={() => renderQuery.refresh()} remove={removeRender} stop={stopRender} {retry} />
-	{:else}
+	{:else if view === 'settings'}
 		<SettingsPage {editor} />
 	{/if}
 </div>
@@ -284,6 +285,8 @@
 	:global(button.danger) { color: #e89b92; }
 	:global(input) { padding: 7px 8px; border: 1px solid var(--line); border-radius: 4px; background: #101214; color: var(--text); font: 12px ui-monospace, monospace; }
 	.app { display: grid; grid-template-rows: 48px minmax(0, 1fr); height: 100vh; }
+	.editor-view { display: contents; }
+	.editor-view.hidden { display: none; }
 	.actions { display: flex; align-items: center; gap: 8px; }
 	.actions > span { max-width: 150px; overflow: hidden; color: var(--dim); white-space: nowrap; text-overflow: ellipsis; }
 	.actions small { color: var(--dim); }
