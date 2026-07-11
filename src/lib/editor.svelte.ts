@@ -6,7 +6,13 @@ export type Track = 'move' | 'zoom';
 
 export const DEFAULT_EASE: Ease = [0.4, 0, 0.2, 1];
 
-const uid = () => crypto.randomUUID();
+const uid = () => {
+	if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
+	const bytes = new Uint8Array(16);
+	if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+	else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.random() * 256;
+	return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+};
 const cloneEase = (ease: Ease): Ease => [...ease];
 
 function bezier(curve: Ease, x: number) {
