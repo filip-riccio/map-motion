@@ -13,7 +13,7 @@
 - [x] Prevent the map from flashing when returning to the Editor, preferably by caching or preserving the map instance/state instead of recreating it.
 - [x] Give Preview priority over queued and active final renders by stopping the current render when a preview starts.
 - [x] Implement resumable final rendering so an interrupted render resumes from where it left off after the preview completes.
-- [ ] Add cleanup for generated preview renders, including a way to remove stale preview files without deleting the currently playable preview.
+- [x] Add cleanup for generated preview renders, including a way to remove stale preview files without deleting the currently playable preview.
 - [ ] Make Backspace delete the selected keyframe.
 - [ ] Prevent the Render button from navigating to the Render Queue; queue the render in the background and show a brief toast confirming it was added.
 - [ ] Add a badge to the Render Queue navigation item indicating queued or active renders.

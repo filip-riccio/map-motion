@@ -2,7 +2,7 @@ import { command, query } from '$app/server';
 import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { deleteScene as removeScene, getScene as readScene, listScenes as readScenes, saveScene } from '$lib/server/storage';
-import { cancelJob, deleteJob as removeJob, enqueue, getJobs, previewStatus, renderPreview, retryJob } from '$lib/server/queue';
+import { cancelJob, cleanupPreview, deleteJob as removeJob, enqueue, getJobs, previewStatus, renderPreview, retryJob } from '$lib/server/queue';
 
 const finite = v.pipe(v.number(), v.finite());
 const frame = v.pipe(v.number(), v.integer(), v.minValue(0));
@@ -51,5 +51,9 @@ export const cancelRender = command(id, async (jobId) => {
 });
 export const retryRender = command(id, async (jobId) => retryJob(jobId));
 
+export const cleanPreview = command(async () => {
+	await cleanupPreview();
+	return { cleaned: true };
+});
 export const buildPreview = command(v.object({ moves, ...settings }), async ({ moves, ...output }) => renderPreview(moves, output));
 export const getPreviewProgress = query(async () => previewStatus());

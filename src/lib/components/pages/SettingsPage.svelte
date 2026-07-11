@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { EditorState } from '$lib/editor/state.svelte';
-	let { editor }: { editor: EditorState } = $props();
+	let { editor, cleanPreview }: { editor: EditorState; cleanPreview: () => void } = $props();
 
 	function image(event: Event) {
 		const file = (event.currentTarget as HTMLInputElement).files?.[0];
@@ -27,6 +27,11 @@
 				<label>Height<input type="number" min="64" max="4320" step="2" bind:value={editor.settings.height} /></label>
 				<label>FPS<input type="number" min="1" max="120" bind:value={editor.settings.fps} /></label>
 			</div>
+		</article>
+		<article>
+			<h2>Preview files</h2>
+			<p>Remove stale working files while keeping the current playable preview.</p>
+			<button onclick={cleanPreview}>Clean stale files</button>
 		</article>
 		<article>
 			<h2>Onion skin</h2>

@@ -9,7 +9,7 @@
 	import SettingsPage from '$lib/components/pages/SettingsPage.svelte';
 	import type { SceneSummary } from '$lib/types';
 	import {
-		buildPreview, cancelRender, createScene, deleteRender, deleteScene, enqueueRender,
+		buildPreview, cancelRender, cleanPreview, createScene, deleteRender, deleteScene, enqueueRender,
 		getPreviewProgress, getScene, listRenders, listScenes, retryRender, updateScene
 	} from '$lib/remote/editor.remote';
 
@@ -221,6 +221,11 @@
 		setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 	}
 
+	async function removeStalePreviews() {
+		await cleanPreview();
+		status = 'Stale preview files removed';
+	}
+
 	async function stopRender(id: string) {
 		await cancelRender(id);
 		await renderQuery.refresh();
@@ -270,7 +275,7 @@
 	{:else if view === 'queue'}
 		<RenderQueuePage jobs={renders} refresh={() => renderQuery.refresh()} remove={removeRender} stop={stopRender} {retry} />
 	{:else if view === 'settings'}
-		<SettingsPage {editor} />
+		<SettingsPage {editor} cleanPreview={removeStalePreviews} />
 	{/if}
 </div>
 

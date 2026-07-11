@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Moves, OutputSettings, RenderJob } from '$lib/types';
 import { PREVIEW, RENDERS, deleteJob as removeJob, listJobs, safeId, saveJob } from './storage';
@@ -131,7 +131,13 @@ export async function deleteJob(id: string) {
 	await removeJob(id);
 }
 
+export async function cleanupPreview() {
+	await mkdir(PREVIEW, { recursive: true });
+	await Promise.all((await readdir(PREVIEW)).filter((name) => name !== 'preview.mp4').map((name) => rm(join(PREVIEW, name), { recursive: true, force: true })));
+}
+
 export async function renderPreview(moves: Moves, settings: OutputSettings) {
+	await cleanupPreview();
 	previewWaiting = true;
 	if (current) {
 		current.preempted = true;
