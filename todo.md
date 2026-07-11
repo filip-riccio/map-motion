@@ -11,7 +11,7 @@
 - [x] Make Pick Coordinates for a move keyframe leave the preview map view unchanged and place only the small numbered marker at the clicked location.
 - [x] Highlight the currently open scene with a blue ring on the scene selection page.
 - [x] Prevent the map from flashing when returning to the Editor, preferably by caching or preserving the map instance/state instead of recreating it.
-- [ ] Give Preview priority over queued and active final renders by stopping the current render when a preview starts.
+- [x] Give Preview priority over queued and active final renders by stopping the current render when a preview starts.
 - [ ] Implement resumable final rendering so an interrupted render resumes from where it left off after the preview completes.
 - [ ] Add cleanup for generated preview renders, including a way to remove stale preview files without deleting the currently playable preview.
 - [ ] Make Backspace delete the selected keyframe.

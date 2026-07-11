@@ -11,6 +11,7 @@ const jobs = new Map<string, RenderJob>();
 const pending: string[] = [];
 let preview = { running: false, progress: 0, stage: 'Idle' };
 let current: { id: string; controller: AbortController } | undefined;
+let previewWaiting = false;
 
 async function load() {
 	if (loaded) return;
@@ -67,6 +68,7 @@ async function work() {
 	working = true;
 	try {
 		for (let id = pending.shift(); id; id = pending.shift()) {
+			while (previewWaiting) await new Promise((resolve) => setTimeout(resolve, 50));
 			const job = jobs.get(id);
 			if (!job) continue;
 			await waitForRenderer();
@@ -126,8 +128,10 @@ export async function deleteJob(id: string) {
 }
 
 export async function renderPreview(moves: Moves, settings: OutputSettings) {
-	if (rendering) throw Error('A final render is currently running');
+	previewWaiting = true;
+	current?.controller.abort();
 	await waitForRenderer();
+	previewWaiting = false;
 	preview = { running: true, progress: 0.01, stage: 'Preparing' };
 	try {
 		const plan = previewPlan(moves, settings);
