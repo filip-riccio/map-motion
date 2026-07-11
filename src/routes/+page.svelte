@@ -170,9 +170,9 @@
 				previewSignature = signature;
 				status = 'Preview ready';
 				progress = 1;
-				await mapApi.play(result.video, editor.current, editor.settings.fps, (frame) => editor.current = Math.min(editor.frames - 1, frame), () => { playing = false; editor.current = editor.frames - 1; });
+				await mapApi.play(result.video, 0, editor.settings.fps, (frame) => editor.current = Math.min(editor.frames - 1, frame), () => { playing = false; editor.current = 0; });
 			} else {
-				await mapApi.play('/assets/preview/preview.mp4', editor.current, editor.settings.fps, (frame) => editor.current = Math.min(editor.frames - 1, frame), () => { playing = false; });
+				await mapApi.play('/assets/preview/preview.mp4', 0, editor.settings.fps, (frame) => editor.current = Math.min(editor.frames - 1, frame), () => { playing = false; editor.current = 0; });
 			}
 			playing = true;
 		} catch (error) {
