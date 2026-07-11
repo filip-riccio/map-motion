@@ -1,6 +1,6 @@
 # Project TODO
 
-- [ ] Add a Delete button to the Render Queue that removes the selected render and its generated files from disk.
+- [x] Add a Delete button to the Render Queue that removes the selected render and its generated files from disk.
 - [ ] Rename the Play button to Preview, since playback is rendered/cached rather than instantaneous.
 - [ ] Make Preview always start playback from the beginning and return the playhead to the beginning when playback finishes.
 - [ ] Separate editor mode from preview mode:
