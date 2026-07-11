@@ -1,17 +1,20 @@
 {
-	"name": "tile-renderer-svelte",
+	"name": "map-motion",
 	"private": true,
 	"version": "0.0.1",
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
+		"restart": "sh scripts/restart.sh",
+		"deploy": "npm run build && npm run restart",
 		"preview": "vite preview",
 		"start": "node server.js",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-		"test": "npm run check && npm run build"
+		"test": "npm run check && npm run build",
+		"benchmark": "node --experimental-strip-types scripts/benchmark-render.mjs"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-node": "^5.5.7",

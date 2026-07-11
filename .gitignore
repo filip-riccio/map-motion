@@ -1,6 +1,8 @@
 node_modules
 data/
 generated/
+.server.pid
+.server.log
 
 # Output
 .output

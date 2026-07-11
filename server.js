@@ -22,4 +22,4 @@ const server = createServer((request, response) => {
 	return handler(request, response);
 });
 
-server.listen(port, host, () => console.log(`Tile Renderer Svelte: http://${host}:${port}`));
+server.listen(port, host, () => console.log(`Map Motion: http://${host}:${port}`));

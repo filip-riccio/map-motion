@@ -1,4 +1,4 @@
-# Tile Renderer Svelte
+# Map Motion
 
 A serious Svelte 5/SvelteKit rewrite of the map-animation editor. It uses
 SvelteKit's experimental remote functions for scene storage, preview rendering,

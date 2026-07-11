@@ -104,11 +104,11 @@
 		previewSignature = '';
 	}
 
-	async function create() {
+	async function create(name: string) {
 		await save();
 		const camera = mapApi?.camera() ?? editor.camera();
 		const scene = await createScene({
-			name: untitledName(),
+			name,
 			moves: { version: 1, frames: 360, move: [{ frame: 0, lon: camera.lon, lat: camera.lat, ease: [...DEFAULT_EASE] }], zoom: [{ frame: 0, zoom: camera.zoom, ease: [...DEFAULT_EASE] }] },
 			...editor.settings
 		});
@@ -137,9 +137,7 @@
 		await sceneQuery.refresh();
 	}
 
-	async function rename(scene: SceneSummary) {
-		const name = prompt('Scene name', scene.name);
-		if (!name) return;
+	async function rename(scene: SceneSummary, name: string) {
 		const full = await getScene(scene.id);
 		await updateScene({ id: scene.id, name, moves: full.moves, width: full.width, height: full.height, fps: full.fps });
 		if (editor.sceneId === scene.id) editor.sceneName = name;
