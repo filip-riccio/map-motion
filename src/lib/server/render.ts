@@ -69,7 +69,7 @@ async function browserOptions() {
 	return { executablePath, args: [] };
 }
 
-async function renderFrames(cameras: Camera[], style: object, width: number, height: number, directory: string, progress: Progress, signal?: AbortSignal) {
+async function renderFrames(cameras: Camera[], style: object, width: number, height: number, directory: string, progress: Progress, crossfade: boolean, signal?: AbortSignal) {
 	await mkdir(directory, { recursive: true });
 	const browser = await puppeteer.launch({
 		...(await browserOptions()),
@@ -84,7 +84,7 @@ async function renderFrames(cameras: Camera[], style: object, width: number, hei
 		await page.setContent(`<style>html,body,#stage,.map{width:100%;height:100%;margin:0;overflow:hidden}#stage{position:relative}.map{position:absolute;inset:0}#low{opacity:0}</style><div id="stage"><div id="base" class="map"></div><div id="low" class="map"></div></div>`);
 		await page.addScriptTag({ path: MAPLIBRE });
 		await page.evaluate(
-			async ({ style, camera, lod }) => {
+			async ({ style, camera, lod, crossfade }) => {
 				// @ts-expect-error injected MapLibre browser global
 				const Map: any = maplibregl.Map;
 				(style as { transition?: object }).transition = { duration: 0, delay: 0 };
@@ -98,7 +98,9 @@ async function renderFrames(cameras: Camera[], style: object, width: number, hei
 					interactive: false,
 					attributionControl: false,
 					fadeDuration: 0,
-					preserveDrawingBuffer: true
+					// Screenshots capture the compositor; retaining the WebGL back buffer
+					// only adds memory traffic between frames.
+					preserveDrawingBuffer: false
 				});
 				const cappedStyle = (cap: number): any => {
 					const copy = structuredClone(style) as { sources?: Record<string, { type?: string; maxzoom?: number }> };
@@ -115,22 +117,25 @@ async function renderFrames(cameras: Camera[], style: object, width: number, hei
 					});
 				const base = new Map(options('base', style));
 				let lowCap = lod.cap ?? Math.max(0, Math.floor(camera.zoom) - 1);
-				const low = new Map(options('low', cappedStyle(lowCap)));
-				await Promise.all([waitFor(base), waitFor(low)]);
+				const low = crossfade ? new Map(options('low', cappedStyle(lowCap))) : null;
+				await Promise.all([waitFor(base), low ? waitFor(low) : Promise.resolve()]);
 				// @ts-expect-error page bridge
 				window.renderCamera = async (next: typeof camera, nextLod: typeof lod) => {
 					const view = { center: [next.lon, next.lat] as [number, number], zoom: next.zoom, bearing: next.rot };
 					const baseReady = waitFor(base, () => base.jumpTo(view));
-					document.getElementById('low')!.style.opacity = String(nextLod.opacity);
-					const lowReady = waitFor(low, () => {
-						if (nextLod.cap !== lowCap) { lowCap = nextLod.cap!; low.setStyle(cappedStyle(lowCap), { diff: false }); }
-						low.jumpTo(view);
-					});
+					let lowReady = Promise.resolve();
+					if (low && nextLod.opacity > 0) {
+						document.getElementById('low')!.style.opacity = String(nextLod.opacity);
+						lowReady = waitFor(low, () => {
+							if (nextLod.cap !== lowCap) { lowCap = nextLod.cap!; low.setStyle(cappedStyle(lowCap), { diff: false }); }
+							low.jumpTo(view);
+						});
+					} else document.getElementById('low')!.style.opacity = '0';
 					await Promise.all([baseReady, lowReady]);
 				};
-				document.getElementById('low')!.style.opacity = String(lod.opacity);
+				document.getElementById('low')!.style.opacity = low ? String(lod.opacity) : '0';
 			},
-			{ style, camera: cameras[0], lod: lodState(cameras[0].zoom) }
+			{ style, camera: cameras[0], lod: lodState(cameras[0].zoom), crossfade }
 		);
 		for (let frame = 0; frame < cameras.length; frame += 1) {
 			if (signal?.aborted) throw new DOMException('Render cancelled', 'AbortError');
@@ -143,7 +148,13 @@ async function renderFrames(cameras: Camera[], style: object, width: number, hei
 				// @ts-expect-error page bridge
 				return window.renderCamera(camera, lod);
 			}, { camera: cameras[frame], lod: lodState(cameras[frame].zoom) });
-			await page.screenshot({ path: `${destination}.part`, type: 'png' });
+			await page.screenshot({
+				path: `${destination}.part`,
+				type: 'png',
+				// Frames are intermediate assets, so throughput matters more than
+				// maximum deflate compression.
+				optimizeForSpeed: true
+			});
 			await rename(`${destination}.part`, destination);
 			progress(0.02 + 0.86 * (frame + 1) / cameras.length, 'Rendering map frames');
 		}
@@ -220,7 +231,7 @@ export async function render(
 	moves: Moves,
 	settings: OutputSettings,
 	output: string,
-	options: { frames?: number; frameStep?: number; zip?: boolean; signal?: AbortSignal } = {},
+	options: { frames?: number; frameStep?: number; zip?: boolean; crossfade?: boolean; signal?: AbortSignal } = {},
 	progress: Progress = () => {}
 ) {
 	const frameCount = options.frames ?? moves.frames;
@@ -232,7 +243,7 @@ export async function render(
 	const style = JSON.parse(await readFile(STYLE, 'utf8')) as object;
 	try {
 		progress(0.01, 'Preparing');
-		await renderFrames(cameras, style, settings.width, settings.height, frames, progress, options.signal);
+		await renderFrames(cameras, style, settings.width, settings.height, frames, progress, options.crossfade ?? true, options.signal);
 		progress(0.9, 'Encoding video');
 		await run('ffmpeg', ['-y', '-framerate', String(settings.fps), '-i', join(frames, 'frame_%05d.png'), '-frames:v', String(frameCount), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(temporary, 'preview.mp4')], (line) => {
 			const match = /frame=\s*(\d+)/.exec(line);

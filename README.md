@@ -41,6 +41,9 @@ HOST=0.0.0.0 PORT=5174 npm start
 - Persistent final-render queue with downloadable PNG ZIP, MP4, camera JSON,
   moves JSON, and Fusion Lua importer
 
+Final renders always crossfade adjacent vector-tile levels for smooth detail
+transitions. Low-resolution previews use a faster single-map path.
+
 ## Source layout
 
 ```text

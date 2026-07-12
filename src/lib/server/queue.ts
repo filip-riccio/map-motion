@@ -148,7 +148,7 @@ export async function renderPreview(moves: Moves, settings: OutputSettings) {
 	preview = { running: true, progress: 0.01, stage: 'Preparing' };
 	try {
 		const plan = previewPlan(moves, settings);
-		await render(moves, plan.settings, PREVIEW, { frames: plan.frames, frameStep: plan.frameStep }, (progress, stage) => {
+		await render(moves, plan.settings, PREVIEW, { frames: plan.frames, frameStep: plan.frameStep, crossfade: false }, (progress, stage) => {
 			preview = { running: true, progress, stage };
 		});
 		await Promise.all(['frames', 'camera.json', 'fusion_camera.lua'].map((name) => rm(join(PREVIEW, name), { recursive: true, force: true })));
