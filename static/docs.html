@@ -22,7 +22,7 @@
 <div class="pipeline">
 <article class="step"><small>AUTHOR</small><h3>Svelte editor</h3><p>Independent geographic move and zoom tracks with exact frame and easing values.</p></article>
 <article class="step"><small>STORE</small><h3>Remote functions</h3><p>Validated commands persist scenes as JSON and enqueue final renders.</p></article>
-<article class="step"><small>RENDER</small><h3>Chromium</h3><p>MapLibre renders deterministic frames with vector-tile level crossfading.</p></article>
+<article class="step"><small>RENDER</small><h3>MapLibre Native</h3><p>A C++ renderer uses headless EGL and the GPU for deterministic frames with vector-tile level crossfading.</p></article>
 <article class="step"><small>PACKAGE</small><h3>FFmpeg + ZIP</h3><p>Produces an MP4, PNG sequence archive, camera JSON, and Fusion Lua script.</p></article>
 <article class="step"><small>COMPOSITE</small><h3>Fusion</h3><p>The map plate stays untouched while MapCamera drives geographic overlays.</p></article>
 </div>
@@ -32,7 +32,7 @@
 <div class="label">02 · Responsibility boundaries</div><h2>Each layer has one job</h2>
 <div class="grid">
 <article class="card"><h3>Browser</h3><p>Authors scenes, scrubs keyframes, edits Bezier curves, picks coordinates, displays the output-aspect matte, and plays cheap cached previews.</p></article>
-<article class="card green"><h3>SvelteKit server</h3><p>Validates remote-function input, stores JSON, owns the render queue, launches Chromium and FFmpeg, and streams downloadable assets.</p></article>
+<article class="card green"><h3>SvelteKit server</h3><p>Validates remote-function input, stores JSON, owns the render queue, launches the native renderer and FFmpeg, and streams downloadable assets.</p></article>
 <article class="card gold"><h3>Fusion</h3><p>Owns visual treatment: pins, paths, labels, effects, and compositing. It does not redefine the map camera.</p></article>
 </div>
 </section>
@@ -66,12 +66,12 @@ export const enqueueRender = command(renderInput, async (input) =&gt; enqueue(in
 </section>
 
 <section>
-<div class="label">05 · Rendering internals</div><h2>One TypeScript renderer, no Python subprocess</h2>
+<div class="label">05 · Rendering internals</div><h2>TypeScript orchestration, native GPU pixels</h2>
 <div class="grid two">
 <article class="card"><h3>Preview</h3><p>Play requests a cached 640×360, maximum-15fps video. It samples the whole scene duration at fewer frames and uses a faster single-map path because tile-level crossfading is unnecessary for a temporary preview.</p></article>
 <article class="card green"><h3>Final</h3><p>Render adds a persistent background job. The queue survives browser closure, retains completed assets, reports frame/encoding/packaging progress, and allows later deletion.</p></article>
-<article class="card gold"><h3>Tile-level smoothing</h3><p>Final renders always use two MapLibre canvases for the current and previous vector-tile levels. Their opacity blends continuously across each zoom interval to suppress park and road geometry pops.</p></article>
-<article class="card red"><h3>Atomic output</h3><p>Frames and outputs are built under a temporary render directory and moved into place only after Chromium, FFmpeg, metadata generation, and optional ZIP packaging succeed.</p></article>
+<article class="card gold"><h3>Tile-level smoothing</h3><p>Final renders always use two native MapLibre render targets for the current and previous vector-tile levels. Their pixels blend continuously across each zoom interval to suppress park and road geometry pops.</p></article>
+<article class="card red"><h3>Atomic output</h3><p>Frames and outputs are built under a temporary render directory and moved into place only after native rendering, FFmpeg, metadata generation, and optional ZIP packaging succeed.</p></article>
 </div>
 </section>
 
@@ -121,7 +121,8 @@ Map PNG sequence ───────────→ Merge</pre>
 <tr><td><code>src/routes/+page.svelte</code></td><td>Application shell, navigation, preview lifecycle, scene actions, and queue actions.</td></tr>
 <tr><td><code>src/lib/editor/state.svelte.ts</code></td><td>Svelte 5 rune state, interpolation, track editing, and JSON export.</td></tr>
 <tr><td><code>src/lib/remote/editor.remote.ts</code></td><td>Experimental query/command declarations and Valibot schemas.</td></tr>
-<tr><td><code>src/lib/server/render.ts</code></td><td>Camera sampling, Chromium rendering, tile crossfade, FFmpeg, ZIP, and Fusion metadata.</td></tr>
+<tr><td><code>src/lib/server/render.ts</code></td><td>Camera sampling, native-renderer orchestration, FFmpeg, ZIP, and Fusion metadata.</td></tr>
+<tr><td><code>native/render.cpp</code></td><td>Headless EGL MapLibre Native rendering, tile-level crossfading, GPU readback, and parallel PNG encoding.</td></tr>
 <tr><td><code>src/lib/server/queue.ts</code></td><td>Serialized final queue, preview lock, progress, and persisted job state.</td></tr>
 <tr><td><code>src/lib/server/storage.ts</code></td><td>Atomic JSON scene/job storage and safe identifier handling.</td></tr>
 <tr><td><code>src/routes/assets/[...path]/+server.ts</code></td><td>Safe asset downloads and byte-range MP4 streaming.</td></tr>

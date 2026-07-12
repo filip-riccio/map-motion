@@ -1,17 +1,14 @@
-import chromium from '@sparticuz/chromium';
 import { ZipArchive } from 'archiver';
-import { createRequire } from 'node:module';
 import { createWriteStream, existsSync } from 'node:fs';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { spawn } from 'node:child_process';
-import puppeteer from 'puppeteer-core';
 import type { Ease, Moves, OutputSettings } from '../types';
 
-const require = createRequire(import.meta.url);
 const ROOT = process.cwd();
 const STYLE = join(ROOT, 'static', 'style.json');
-const MAPLIBRE = require.resolve('maplibre-gl/dist/maplibre-gl.js');
+const NATIVE_RENDERER = process.env.MAP_MOTION_NATIVE_RENDERER ?? join(ROOT, 'native', 'build', 'map-motion-render');
+const NATIVE_CACHE = join(ROOT, 'generated', 'native-tile-cache.sqlite');
 
 type Camera = { frame: number; lon: number; lat: number; zoom: number; rot: number };
 type Progress = (value: number, stage: string) => void;
@@ -52,125 +49,40 @@ function cameraAt(moves: Moves, frame: number): Camera {
 	};
 }
 
-function lodState(zoom: number) {
-	const tileZoom = Math.floor(zoom);
-	return tileZoom <= 0 ? { cap: null, opacity: 0 } : { cap: tileZoom - 1, opacity: 1 - (zoom - tileZoom) };
-}
-
-async function browserOptions() {
-	if (process.platform !== 'darwin') return { executablePath: await chromium.executablePath(), args: chromium.args };
-	const candidates = [
-		process.env.PUPPETEER_EXECUTABLE_PATH,
-		'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-		'/Applications/Chromium.app/Contents/MacOS/Chromium'
-	].filter((path): path is string => Boolean(path));
-	const executablePath = candidates.find(existsSync);
-	if (!executablePath) throw Error('Install Google Chrome or set PUPPETEER_EXECUTABLE_PATH');
-	return { executablePath, args: [] };
-}
-
-async function renderFrames(cameras: Camera[], style: object, width: number, height: number, directory: string, progress: Progress, crossfade: boolean, signal?: AbortSignal) {
+async function renderFrames(cameras: Camera[], width: number, height: number, directory: string, progress: Progress, crossfade: boolean, signal?: AbortSignal) {
 	await mkdir(directory, { recursive: true });
-	const browser = await puppeteer.launch({
-		...(await browserOptions()),
-		headless: true
-	});
-	const abort = () => void browser.close();
-	signal?.addEventListener('abort', abort, { once: true });
-	try {
-		if (signal?.aborted) throw new DOMException('Render cancelled', 'AbortError');
-		const page = await browser.newPage();
-		await page.setViewport({ width, height, deviceScaleFactor: 1 });
-		await page.setContent(`<style>html,body,#stage,.map{width:100%;height:100%;margin:0;overflow:hidden}#stage{position:relative}.map{position:absolute;inset:0}#low{opacity:0}</style><div id="stage"><div id="base" class="map"></div><div id="low" class="map"></div></div>`);
-		await page.addScriptTag({ path: MAPLIBRE });
-		await page.evaluate(
-			async ({ style, camera, lod, crossfade }) => {
-				// @ts-expect-error injected MapLibre browser global
-				const Map: any = maplibregl.Map;
-				(style as { transition?: object }).transition = { duration: 0, delay: 0 };
-				const options = (container: string, mapStyle: object) => ({
-					container,
-					style: mapStyle,
-					center: [camera.lon, camera.lat],
-					zoom: camera.zoom,
-					bearing: camera.rot,
-					pitch: 0,
-					interactive: false,
-					attributionControl: false,
-					fadeDuration: 0,
-					// Screenshots capture the compositor; retaining the WebGL back buffer
-					// only adds memory traffic between frames.
-					preserveDrawingBuffer: false
-				});
-				const cappedStyle = (cap: number): any => {
-					const copy = structuredClone(style) as { sources?: Record<string, { type?: string; maxzoom?: number }> };
-					for (const source of Object.values(copy.sources ?? {})) if (source.type === 'vector') source.maxzoom = Math.min(source.maxzoom ?? cap, cap);
-					return copy;
-				};
-				const waitFor = (map: any, action?: () => void) =>
-					new Promise<void>((resolve, reject) => {
-						const done = () => { cleanup(); resolve(); };
-						const fail = (event: { error?: Error }) => { cleanup(); reject(event.error ?? Error('MapLibre render failed')); };
-						const cleanup = () => { map.off('idle', done); map.off('error', fail); };
-						map.once('idle', done); map.once('error', fail); action?.();
-						if (map.loaded()) requestAnimationFrame(() => requestAnimationFrame(done));
-					});
-				const base = new Map(options('base', style));
-				let lowCap = lod.cap ?? Math.max(0, Math.floor(camera.zoom) - 1);
-				const low = crossfade ? new Map(options('low', cappedStyle(lowCap))) : null;
-				await Promise.all([waitFor(base), low ? waitFor(low) : Promise.resolve()]);
-				// @ts-expect-error page bridge
-				window.renderCamera = async (next: typeof camera, nextLod: typeof lod) => {
-					const view = { center: [next.lon, next.lat] as [number, number], zoom: next.zoom, bearing: next.rot };
-					const baseReady = waitFor(base, () => base.jumpTo(view));
-					let lowReady = Promise.resolve();
-					if (low && nextLod.opacity > 0) {
-						document.getElementById('low')!.style.opacity = String(nextLod.opacity);
-						lowReady = waitFor(low, () => {
-							if (nextLod.cap !== lowCap) { lowCap = nextLod.cap!; low.setStyle(cappedStyle(lowCap), { diff: false }); }
-							low.jumpTo(view);
-						});
-					} else document.getElementById('low')!.style.opacity = '0';
-					await Promise.all([baseReady, lowReady]);
-				};
-				document.getElementById('low')!.style.opacity = low ? String(lod.opacity) : '0';
-			},
-			{ style, camera: cameras[0], lod: lodState(cameras[0].zoom), crossfade }
-		);
-		for (let frame = 0; frame < cameras.length; frame += 1) {
-			if (signal?.aborted) throw new DOMException('Render cancelled', 'AbortError');
-			const destination = join(directory, `frame_${String(frame).padStart(5, '0')}.png`);
-			if (existsSync(destination)) {
-				progress(0.02 + 0.86 * (frame + 1) / cameras.length, 'Resuming map frames');
-				continue;
+	if (!existsSync(NATIVE_RENDERER)) throw Error(`Native renderer not found at ${NATIVE_RENDERER}; run npm run native:build`);
+	await run(
+		NATIVE_RENDERER,
+		[STYLE, String(width), String(height), directory, NATIVE_CACHE, crossfade ? '1' : '0'],
+		(line) => {
+			for (const match of line.matchAll(/rendered (\d+)\/(\d+)/g)) {
+				const frame = Number(match[1]);
+				const total = Number(match[2]);
+				progress(0.02 + 0.86 * frame / total, 'Rendering map frames');
 			}
-			if (frame) await page.evaluate(({ camera, lod }) => {
-				// @ts-expect-error page bridge
-				return window.renderCamera(camera, lod);
-			}, { camera: cameras[frame], lod: lodState(cameras[frame].zoom) });
-			await page.screenshot({
-				path: `${destination}.part`,
-				type: 'png',
-				// Frames are intermediate assets, so throughput matters more than
-				// maximum deflate compression.
-				optimizeForSpeed: true
-			});
-			await rename(`${destination}.part`, destination);
-			progress(0.02 + 0.86 * (frame + 1) / cameras.length, 'Rendering map frames');
-		}
-	} finally {
-		signal?.removeEventListener('abort', abort);
-		await browser.close();
-	}
+		},
+		signal,
+		JSON.stringify(cameras),
+		process.platform === 'linux' ? { ...process.env, EGL_PLATFORM: process.env.EGL_PLATFORM ?? 'surfaceless' } : process.env
+	);
 }
 
-function run(command: string, args: string[], onLine?: (line: string) => void, signal?: AbortSignal) {
+function run(
+	command: string,
+	args: string[],
+	onLine?: (line: string) => void,
+	signal?: AbortSignal,
+	input?: string,
+	env: NodeJS.ProcessEnv = process.env
+) {
 	return new Promise<void>((resolvePromise, reject) => {
-		const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+		const child = spawn(command, args, { stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], env });
 		const abort = () => child.kill('SIGTERM');
 		signal?.addEventListener('abort', abort, { once: true });
+		if (input !== undefined) child.stdin?.end(input);
 		let error = '';
-		for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => {
+		for (const stream of [child.stdout, child.stderr]) stream?.on('data', (chunk) => {
 			const text = String(chunk);
 			error = (error + text).slice(-8000);
 			onLine?.(text);
@@ -240,10 +152,9 @@ export async function render(
 	const temporary = join(output, '.rendering');
 	await mkdir(temporary, { recursive: true });
 	const frames = join(temporary, 'frames');
-	const style = JSON.parse(await readFile(STYLE, 'utf8')) as object;
 	try {
 		progress(0.01, 'Preparing');
-		await renderFrames(cameras, style, settings.width, settings.height, frames, progress, options.crossfade ?? true, options.signal);
+		await renderFrames(cameras, settings.width, settings.height, frames, progress, options.crossfade ?? true, options.signal);
 		progress(0.9, 'Encoding video');
 		await run('ffmpeg', ['-y', '-framerate', String(settings.fps), '-i', join(frames, 'frame_%05d.png'), '-frames:v', String(frameCount), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(temporary, 'preview.mp4')], (line) => {
 			const match = /frame=\s*(\d+)/.exec(line);

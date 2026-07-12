@@ -11,6 +11,7 @@ generated/
 .wrangler
 /.svelte-kit
 /build
+/native/build/
 
 # OS
 .DS_Store

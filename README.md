@@ -9,23 +9,29 @@ available at `/docs.html` while the server is running.
 
 - Svelte 5 runes
 - SvelteKit 2 with `experimental.remoteFunctions`
-- MapLibre GL + OpenFreeMap vector tiles
-- Puppeteer/Chromium frame rendering
+- MapLibre GL + OpenFreeMap vector tiles in the editor
+- C++20 MapLibre Native renderer with headless EGL/GPU acceleration
 - FFmpeg H.264 previews
 - Adapter Node for the ThinkStation
 
 ## Run
 
-Requires Node.js 22+ and `ffmpeg`.
+Requires Node.js 22+, `ffmpeg`, a C++ compiler, Git, curl, pkg-config,
+and the MapLibre Native Linux libraries (EGL/OpenGL, libcurl, libuv, PNG,
+JPEG, WebP, and ICU). Clone with submodules or let the native build initialize
+them. The build script downloads pinned CMake and Ninja binaries when they are
+not installed.
 
 ```bash
 npm install
+npm run native:build
 npm run dev -- --host 0.0.0.0
 ```
 
 Production:
 
 ```bash
+npm run native:build
 npm run build
 HOST=0.0.0.0 PORT=5174 npm start
 ```
