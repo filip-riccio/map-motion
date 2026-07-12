@@ -24,6 +24,7 @@
 	let previewBusy = $state(false);
 	let previewMode = $state(false);
 	let previewSignature = $state('');
+	let previewUrl = '/assets/preview/preview.mp4';
 	let status = $state('');
 	let progress = $state(0);
 	let progressStage = $state('');
@@ -176,12 +177,13 @@
 				try { await buildPreview(payload()); }
 				finally { clearInterval(timer); }
 				previewSignature = signature;
+				previewUrl = `/assets/preview/preview.mp4?v=${Date.now()}`;
 				status = 'Preview ready';
 				progress = 1;
 			}
 			previewMode = true;
 			editor.current = 0;
-			mapApi.seek('/assets/preview/preview.mp4', 0, editor.settings.fps);
+			mapApi.seek(previewUrl, 0, editor.settings.fps);
 		} catch (error) {
 			status = error instanceof Error ? error.message : String(error);
 		} finally { previewBusy = false; }
@@ -190,7 +192,7 @@
 	async function play() {
 		if (!mapApi || !previewMode || !previewSignature) return;
 		if (playing) { mapApi.pause(); playing = false; return; }
-		await mapApi.play('/assets/preview/preview.mp4', editor.current, editor.settings.fps, (frame) => editor.current = Math.min(editor.frames - 1, frame), () => { playing = false; editor.current = 0; });
+		await mapApi.play(previewUrl, editor.current, editor.settings.fps, (frame) => editor.current = Math.min(editor.frames - 1, frame), () => { playing = false; editor.current = 0; });
 		playing = true;
 	}
 
@@ -199,7 +201,7 @@
 		mapApi.pause();
 		playing = false;
 		editor.current = Math.max(0, Math.min(editor.frames - 1, Math.round(editor.current) + offset));
-		mapApi.seek('/assets/preview/preview.mp4', editor.current, editor.settings.fps);
+		mapApi.seek(previewUrl, editor.current, editor.settings.fps);
 	}
 
 	async function queueRender() {

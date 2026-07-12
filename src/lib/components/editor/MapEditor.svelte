@@ -83,7 +83,7 @@
 	}
 
 	function seek(url: string, frame: number, fps: number) {
-		if (!video.src.includes(url)) video.src = `${url}?v=${Date.now()}`;
+		if (video.getAttribute('src') !== url) video.src = url;
 		video.currentTime = frame / fps;
 		video.style.display = 'block';
 	}
