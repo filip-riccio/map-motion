@@ -21,6 +21,7 @@
 		{#each views as item (item.id)}
 			<button class:active={view === item.id} onclick={() => view = item.id}>{item.label}{#if item.id === 'queue' && queueCount}<span class="badge">{queueCount}</span>{/if}</button>
 		{/each}
+		<a href="/fusion/setup">Fusion setup</a>
 		<a href="/docs.html" target="_blank" rel="noreferrer">Docs</a>
 	</nav>
 	<!-- Svelte 5 snippets keep page-specific actions out of the reusable shell. -->

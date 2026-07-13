@@ -23,6 +23,7 @@
 	let markers: Marker[] = [];
 	let picking = $state(false);
 	let playing = $state(false);
+	let loadedTheme = '';
 
 	function camera(): Camera {
 		if (!map) return editor.camera();
@@ -116,13 +117,14 @@
 			if (disposed) return;
 			const instance = new maplibre.Map({
 				container,
-				style: '/style.json',
+				style: `/api/map-style/${editor.theme}`,
 				center: [editor.camera().lon, editor.camera().lat],
 				zoom: editor.camera().zoom,
 				pitch: 0,
 				attributionControl: false
 			});
 			map = instance;
+			loadedTheme = editor.theme;
 			instance.addControl(new maplibre.NavigationControl({ showCompass: false }), 'bottom-right');
 			instance.on('load', redrawMarkers);
 			observer = new ResizeObserver(() => { map?.resize(); frameGuide(); });
@@ -134,6 +136,14 @@
 	});
 
 	// Svelte 5 effects bridge deeply reactive editor state into MapLibre's imperative API.
+	$effect(() => {
+		const theme = editor.theme;
+		if (map?.loaded() && loadedTheme !== theme) {
+			loadedTheme = theme;
+			map.setStyle(`/api/map-style/${theme}`);
+		}
+	});
+
 	$effect(() => {
 		const next = editor.camera(editor.current);
 		if (map?.loaded() && previewMode && !picking && !playing) map.jumpTo({ center: [next.lon, next.lat], zoom: next.zoom });

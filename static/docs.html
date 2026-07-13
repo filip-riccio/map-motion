@@ -76,17 +76,14 @@ export const enqueueRender = command(renderInput, async (input) =&gt; enqueue(in
 </section>
 
 <section>
-<div class="label">06 · Fusion contract</div><h2>The PNG plate and overlay camera stay synchronized</h2>
+<div class="label">06 · Fusion contract</div><h2>Resolve imports and updates a managed geographic graph</h2>
 <div class="section">
-<p>The renderer samples the exact same camera used for every PNG frame and exports a normalized 2D affine transform. Frame zero is the reference plane. At zero pitch, Web Mercator camera motion reduces to translation, uniform scale, and rotation—the operations provided by Fusion’s ordinary Transform node.</p>
-<pre class="code">Download image_sequence.zip and fusion_camera.lua
+<p>The renderer samples one canonical camera array for both MapLibre pixels and normalized Web Mercator transforms. Final jobs add a SHA-256 manifest and ProRes 422 HQ plate. The macOS Resolve 20/21 importer pulls those assets over the LAN, creates the timeline clip and Fusion composition, and preserves user artwork across explicit same-scene updates.</p>
+<pre class="code">Workspace → Scripts → Utility → Map Motion
 
-Fusion Loader: frame_00000.png ...
-Fusion Console: dofile("/Users/you/Downloads/fusion_camera.lua")
-
-Graphics → MapCamera → Merge
-Map PNG sequence ───────────→ Merge</pre>
-<p>The generated script creates <code>MapCamera</code> and writes one exact Center, Size, and Angle key per rendered frame.</p>
+MM_Plate ───────────────────────→ MM_Merge → MediaOut
+Artwork → MM_MapPlane/MapAnchor ────────→</pre>
+<p><code>MapPlane</code> handles map-scaled artwork. <code>MapAnchor</code> stores a real lon/lat for pins and labels. The legacy per-frame Lua export remains available, but <a href="/fusion/setup">Fusion setup</a> is the supported workflow.</p>
 </div>
 </section>
 
@@ -104,6 +101,8 @@ Map PNG sequence ───────────→ Merge</pre>
         ├── frames/
         ├── image_sequence.zip
         ├── preview.mp4
+        ├── map_plate_prores422hq.mov
+        ├── fusion_manifest.json
         ├── camera.json
         ├── fusion_camera.lua
         ├── moves.json

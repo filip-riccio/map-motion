@@ -8,6 +8,7 @@ import type { RequestHandler } from './$types';
 
 const types: Record<string, string> = {
 	'.mp4': 'video/mp4',
+	'.mov': 'video/quicktime',
 	'.zip': 'application/zip',
 	'.lua': 'text/plain; charset=utf-8',
 	'.json': 'application/json',

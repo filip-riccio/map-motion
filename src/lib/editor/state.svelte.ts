@@ -1,4 +1,5 @@
-import type { Camera, Ease, Moves, OutputSettings, Scene } from '$lib/types';
+import type { Camera, Ease, MapThemeId, Moves, OutputSettings, Scene } from '$lib/types';
+import { DEFAULT_MAP_THEME } from '$lib/map-themes';
 
 export type EditorMoveKey = Moves['move'][number] & { id: string };
 export type EditorZoomKey = Moves['zoom'][number] & { id: string };
@@ -73,6 +74,8 @@ export class EditorState {
 	settings = $state<OutputSettings>({ width: 1920, height: 1080, fps: 30 });
 	sceneId = $state<string | null>(null);
 	sceneName = $state('Unsaved scene');
+	folderId = $state<string | null>(null);
+	theme = $state<MapThemeId>(DEFAULT_MAP_THEME);
 	onion = $state({ src: '', enabled: false, opacity: 0.35, scale: 1 });
 
 	// Reads from $state are tracked automatically by callers and component templates.
@@ -147,5 +150,7 @@ export class EditorState {
 		if (scene.width && scene.height && scene.fps) this.settings = { width: scene.width, height: scene.height, fps: scene.fps };
 		this.sceneId = scene.id ?? null;
 		this.sceneName = scene.name ?? 'Unsaved scene';
+		this.folderId = 'folderId' in scene ? scene.folderId ?? null : null;
+		this.theme = 'theme' in scene ? scene.theme ?? DEFAULT_MAP_THEME : DEFAULT_MAP_THEME;
 	}
 }

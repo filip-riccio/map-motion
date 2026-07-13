@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { EditorState } from '$lib/editor/state.svelte';
+	import CustomSelect from '$lib/components/CustomSelect.svelte';
+	import { MAP_THEMES } from '$lib/map-themes';
 	let { editor, cleanPreview }: { editor: EditorState; cleanPreview: () => void } = $props();
 
 	function image(event: Event) {
@@ -20,6 +22,11 @@
 <section class="page">
 	<header><h1>Settings</h1></header>
 	<div class="cards">
+		<article>
+			<h2>Map theme</h2>
+			<p>Color-only themes preserve the same roads, labels, detail bands, and geometry.</p>
+			<CustomSelect bind:value={editor.theme} items={MAP_THEMES.map((theme) => ({ id: theme.id, label: theme.name, description: theme.description, swatches: theme.swatches }))} />
+		</article>
 		<article>
 			<h2>Final output</h2>
 			<div class="fields">

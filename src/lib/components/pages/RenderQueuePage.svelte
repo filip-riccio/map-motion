@@ -11,11 +11,11 @@
 			{#each jobs as job (job.id)}
 				<article>
 					<h2>{job.sceneName}</h2>
-					<p>{job.width}×{job.height} · {job.fps}fps · {job.frames} frames · {new Date(job.created).toLocaleString()}</p>
+					<p>{job.width}×{job.height} · {job.fps}fps · {job.frames} frames · {job.theme.replace('-', ' ')} · {new Date(job.created).toLocaleString()}</p>
 					<strong>{job.stage} · {Math.round(job.progress * 100)}%</strong>
 					<progress max="1" value={job.progress}></progress>
 					{#if job.status === 'complete'}
-						<div class="assets"><a href={asset(job, 'image_sequence.zip')}>Image sequence</a><a href={asset(job, 'preview.mp4')} download>MP4</a><a href={asset(job, 'fusion_camera.lua')}>Fusion script</a><a href={asset(job, 'camera.json')}>Camera JSON</a><a href={asset(job, 'moves.json')}>Moves JSON</a></div>
+						<div class="assets"><a href={asset(job, 'image_sequence.zip')}>Image sequence</a><a href={asset(job, 'preview.mp4')} download>MP4</a>{#if job.fusionVersion === 2}<a href={asset(job, job.fusionPlate ?? 'map_plate_prores4444.mov')}>Fusion plate</a><a href={asset(job, 'fusion_manifest.json')}>Fusion manifest</a>{:else}<span>Render again for Resolve import</span>{/if}<a href={asset(job, 'fusion_camera.lua')}>Legacy Fusion script</a><a href={asset(job, 'camera.json')}>Camera JSON</a><a href={asset(job, 'moves.json')}>Moves JSON</a></div>
 					{/if}
 					{#if job.error}<pre>{job.error}</pre>{/if}
 					{#if job.status === 'running'}<button class="danger" onclick={() => stop(job.id)}>Stop</button>{/if}
@@ -38,6 +38,7 @@
 	progress { width: 100%; height: 7px; margin: 8px 0; accent-color: var(--accent); }
 	.assets { margin-bottom: 10px; }
 	a { display: inline-block; margin: 5px 10px 0 0; color: var(--accent); }
+	.assets span { display: inline-block; margin: 5px 10px 0 0; color: var(--dim); font-size: 11px; }
 	pre { max-height: 120px; overflow: auto; color: #e89b92; white-space: pre-wrap; }
 	.empty { padding: 30px; border: 1px dashed var(--line); border-radius: 7px; color: var(--dim); }
 </style>

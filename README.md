@@ -43,7 +43,10 @@ HOST=0.0.0.0 PORT=5174 npm start
 - Coordinate picking without changing map zoom
 - Cached low-cost preview renders with real progress
 - Click-through onion skin and output-aspect matte
-- Scene create/open/save/duplicate/rename/delete
+- Nested project/episode folders for scenes
+- Color-only per-scene map themes with a custom selector
+- Scene create/open/save/duplicate/edit/delete with application-native modals
+- Resolve project/timeline links reported back onto scene cards
 - Persistent final-render queue with downloadable PNG ZIP, MP4, camera JSON,
   moves JSON, and Fusion Lua importer
 
@@ -98,19 +101,29 @@ A completed final render contains:
 frames/
 image_sequence.zip
 preview.mp4
+map_plate_prores422hq.mov
+fusion_manifest.json
 camera.json
 fusion_camera.lua
 moves.json
 job.json
 ```
 
-In Fusion on the Mac, import the PNG sequence and run the downloaded Lua file:
+## DaVinci Resolve Fusion integration
 
-```lua
-dofile("/Users/you/Downloads/fusion_camera.lua")
-```
+Open `/fusion/setup` from the app's **Fusion setup** navigation link on the Mac.
+Download and run the user-local installer, restart Resolve 20 or 21, then launch
+**Workspace → Scripts → Utility → Map Motion**. The importer lists completed
+renders over the LAN, verifies the ProRes 422 HQ plate with SHA-256, adds it to the
+Media Pool and timeline, creates a Fusion composition, and wires `MM_Plate`,
+`MM_MapPlane`, `MM_Merge`, and `MediaOut`.
 
-Then connect `graphics → MapCamera → Merge` over the untouched map sequence.
+Imported compositions retain their scene/render IDs. **Update current clip**
+replaces the plate and rewrites only managed plane, vector shape-plane, and
+anchor animation, so user artwork and effects survive. Selecting a Fusion Shape
+before `sRender` when binding creates an animated `sTransform → sRender` branch,
+keeping artwork sharp through large zooms. The generated Lua remains available
+as a legacy manual export.
 
 ## Check
 

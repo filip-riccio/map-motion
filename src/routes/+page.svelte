@@ -7,15 +7,19 @@
 	import RenderQueuePage from '$lib/components/pages/RenderQueuePage.svelte';
 	import ScenesPage from '$lib/components/pages/ScenesPage.svelte';
 	import SettingsPage from '$lib/components/pages/SettingsPage.svelte';
-	import type { SceneSummary } from '$lib/types';
+	import type { SceneFolder, SceneSummary } from '$lib/types';
+	import AppDialog, { type AppDialogState } from '$lib/components/AppDialog.svelte';
+	import { DEFAULT_MAP_THEME } from '$lib/map-themes';
 	import {
-		buildPreview, cancelRender, cleanPreview, createScene, deleteRender, deleteScene, enqueueRender,
-		getPreviewProgress, getScene, listRenders, listScenes, retryRender, updateScene
+		buildPreview, cancelRender, cleanPreview, createScene, createSceneFolder, deleteRender, deleteScene, deleteSceneFolder, enqueueRender,
+		getPreviewProgress, getScene, listRenders, listResolveLinks, listSceneFolders, listScenes, retryRender, updateScene, updateSceneFolder
 	} from '$lib/remote/editor.remote';
 
 	const editor = new EditorState();
 	const sceneQuery = listScenes();
 	const renderQuery = listRenders();
+	const folderQuery = listSceneFolders();
+	const resolveLinkQuery = listResolveLinks();
 	const previewQuery = getPreviewProgress();
 	// Svelte 5 runes keep local orchestration state colocated with this route.
 	let view = $state<View>('editor');
@@ -30,6 +34,10 @@
 	let progressStage = $state('');
 	let scenes = $derived(sceneQuery.current ?? []);
 	let renders = $derived(renderQuery.current ?? []);
+	let folders = $derived(folderQuery.current ?? []);
+	let resolveLinks = $derived(resolveLinkQuery.current ?? []);
+	let dialog = $state<AppDialogState>();
+	let dialogAction: ((confirmed: boolean) => void) | undefined;
 	let activeRenders = $derived(renders.filter((job) => job.status === 'queued' || job.status === 'running').length);
 	type Snapshot = ReturnType<typeof payload>;
 	type History = { entries: string[]; index: number };
@@ -38,8 +46,12 @@
 	let savedSignature = '';
 	let saving: Promise<void> | undefined;
 
-	const payload = () => ({ moves: editor.export(), ...editor.settings });
+	const payload = () => ({ moves: editor.export(), ...editor.settings, theme: editor.theme, folderId: editor.folderId });
+	const renderPayload = () => ({ moves: editor.export(), ...editor.settings, theme: editor.theme });
 	const scenePayload = (name = editor.sceneName) => ({ name, ...payload() });
+	const ask = (next: AppDialogState) => new Promise<boolean>((resolve) => { dialog = next; dialogAction = resolve; });
+	const closeDialog = (confirmed: boolean) => { const action = dialogAction; dialog = undefined; dialogAction = undefined; action?.(confirmed); };
+	const notice = (title: string, message: string) => { dialog = { title, message, notice: true, confirmLabel: 'OK' }; dialogAction = () => {}; };
 	const historyKey = () => editor.sceneId ?? '__startup__';
 	const untitledName = () => {
 		const used = new Set(scenes.map((scene) => scene.name));
@@ -107,14 +119,14 @@
 		previewSignature = '';
 	}
 
-	async function create(options: { name: string; duration: number; width: number; height: number; fps: number }) {
+	async function create(options: { name: string; duration: number; width: number; height: number; fps: number; folderId: string | null }) {
 		await save();
 		const camera = mapApi?.camera() ?? editor.camera();
 		const frames = Math.max(1, Math.round(options.duration * options.fps));
 		const scene = await createScene({
 			name: options.name,
 			moves: { version: 1, frames, move: [{ frame: 0, lon: camera.lon, lat: camera.lat, ease: [...DEFAULT_EASE] }], zoom: [{ frame: 0, zoom: camera.zoom, ease: [...DEFAULT_EASE] }] },
-			width: options.width, height: options.height, fps: options.fps
+			width: options.width, height: options.height, fps: options.fps, folderId: options.folderId, theme: DEFAULT_MAP_THEME
 		});
 		await sceneQuery.refresh();
 		await open(scene.id);
@@ -128,31 +140,48 @@
 			await save();
 			const imported = JSON.parse(await file.text()) as { moves?: Snapshot['moves']; width?: number; height?: number; fps?: number };
 			const moves = imported.moves ?? imported as unknown as Snapshot['moves'];
-			const scene = await createScene({ name: untitledName(), moves, width: imported.width ?? editor.settings.width, height: imported.height ?? editor.settings.height, fps: imported.fps ?? editor.settings.fps });
+			const scene = await createScene({ name: untitledName(), folderId: null, theme: DEFAULT_MAP_THEME, moves, width: imported.width ?? editor.settings.width, height: imported.height ?? editor.settings.height, fps: imported.fps ?? editor.settings.fps });
 			await sceneQuery.refresh();
 			await open(scene.id);
-		} catch (error) { alert(error instanceof Error ? error.message : String(error)); }
+		} catch (error) { notice('Import failed', error instanceof Error ? error.message : String(error)); }
 		finally { input.value = ''; }
 	}
 
 	async function duplicate(id: string) {
 		const scene = await getScene(id);
-		await createScene({ name: `${scene.name} copy`, moves: scene.moves, width: scene.width, height: scene.height, fps: scene.fps });
+		await createScene({ name: `${scene.name} copy`, folderId: scene.folderId, theme: scene.theme, moves: scene.moves, width: scene.width, height: scene.height, fps: scene.fps });
 		await sceneQuery.refresh();
 	}
 
-	async function rename(scene: SceneSummary, name: string) {
+	async function updateMeta(scene: SceneSummary, input: { name: string; folderId: string | null }) {
 		const full = await getScene(scene.id);
-		await updateScene({ id: scene.id, name, moves: full.moves, width: full.width, height: full.height, fps: full.fps });
-		if (editor.sceneId === scene.id) editor.sceneName = name;
+		await updateScene({ id: scene.id, ...input, theme: full.theme, moves: full.moves, width: full.width, height: full.height, fps: full.fps });
+		if (editor.sceneId === scene.id) { editor.sceneName = input.name; editor.folderId = input.folderId; }
 		await sceneQuery.refresh();
 	}
 
 	async function removeScene(id: string) {
-		if (!confirm('Delete this scene?')) return;
+		const scene = scenes.find((item) => item.id === id);
+		if (!await ask({ title: 'Delete scene?', message: `“${scene?.name ?? 'This scene'}” will be permanently removed. Rendered jobs are kept separately.`, confirmLabel: 'Delete scene', danger: true })) return;
 		await deleteScene(id);
-		if (editor.sceneId === id) { editor.sceneId = null; editor.sceneName = 'Unsaved scene'; }
-		await sceneQuery.refresh();
+		if (editor.sceneId === id) { editor.sceneId = null; editor.sceneName = 'Unsaved scene'; editor.folderId = null; }
+		await Promise.all([sceneQuery.refresh(), resolveLinkQuery.refresh()]);
+	}
+
+	async function addFolder(input: { name: string; parentId: string | null }) {
+		try { await createSceneFolder(input); await folderQuery.refresh(); }
+		catch (error) { notice('Could not create folder', error instanceof Error ? error.message : String(error)); }
+	}
+
+	async function editFolder(input: { id: string; name: string; parentId: string | null }) {
+		try { await updateSceneFolder(input); await folderQuery.refresh(); }
+		catch (error) { notice('Could not update folder', error instanceof Error ? error.message : String(error)); }
+	}
+
+	async function removeFolder(folder: SceneFolder) {
+		if (!await ask({ title: 'Delete folder?', message: `“${folder.name}” will be removed. Its scenes and nested folders will move up one level; no scenes are deleted.`, confirmLabel: 'Delete folder', danger: true })) return;
+		await deleteSceneFolder(folder.id);
+		await Promise.all([folderQuery.refresh(), sceneQuery.refresh()]);
 	}
 
 	async function togglePreview() {
@@ -174,7 +203,7 @@
 					await previewQuery.refresh();
 					if (previewQuery.current) { progress = previewQuery.current.progress; progressStage = previewQuery.current.stage; }
 				}, 250);
-				try { await buildPreview(payload()); }
+				try { await buildPreview(renderPayload()); }
 				finally { clearInterval(timer); }
 				previewSignature = signature;
 				previewUrl = `/assets/preview/preview.mp4?v=${Date.now()}`;
@@ -205,14 +234,15 @@
 	}
 
 	async function queueRender() {
-		await enqueueRender({ sceneId: editor.sceneId, sceneName: editor.sceneName, ...payload() });
+		await enqueueRender({ sceneId: editor.sceneId, sceneName: editor.sceneName, ...renderPayload() });
 		await renderQuery.refresh();
 		status = 'Final render queued';
 		setTimeout(() => { if (status === 'Final render queued') status = ''; }, 3000);
 	}
 
 	async function removeRender(id: string) {
-		if (!confirm('Delete this render and all assets?')) return;
+		const render = renders.find((item) => item.id === id);
+		if (!await ask({ title: 'Delete render?', message: `All generated assets for “${render?.sceneName ?? 'this render'}” will be permanently removed.`, confirmLabel: 'Delete render', danger: true })) return;
 		await deleteRender(id);
 		await renderQuery.refresh();
 	}
@@ -248,7 +278,10 @@
 
 	onMount(() => {
 		void save();
-		const poll = setInterval(() => { if (view === 'queue') void renderQuery.refresh(); }, 1000);
+		const poll = setInterval(() => {
+			if (view === 'queue') void renderQuery.refresh();
+			if (view === 'scenes') void resolveLinkQuery.refresh();
+		}, 1000);
 		const autosave = setInterval(() => void save(), 5000);
 		const keyboard = (event: KeyboardEvent) => {
 			const target = event.target as HTMLElement;
@@ -281,13 +314,15 @@
 		<EditorWorkspace {editor} bind:mapApi {playing} busy={previewBusy} {previewMode} previewReady={Boolean(previewSignature)} onpreview={togglePreview} onplay={play} onstep={step} />
 	</div>
 	{#if view === 'scenes'}
-		<ScenesPage {scenes} currentId={editor.sceneId} defaults={{ ...editor.settings, frames: editor.frames }} {open} {create} {duplicate} {rename} remove={removeScene} importMoves={importMoves} />
+		<ScenesPage {scenes} {folders} {resolveLinks} currentId={editor.sceneId} defaults={{ ...editor.settings, frames: editor.frames }} {open} {create} {duplicate} {updateMeta} remove={removeScene} createFolder={addFolder} updateFolder={editFolder} {removeFolder} importMoves={importMoves} />
 	{:else if view === 'queue'}
 		<RenderQueuePage jobs={renders} refresh={() => renderQuery.refresh()} remove={removeRender} stop={stopRender} {retry} />
 	{:else if view === 'settings'}
 		<SettingsPage {editor} cleanPreview={removeStalePreviews} />
 	{/if}
 </div>
+
+{#if dialog}<AppDialog {dialog} confirm={() => closeDialog(true)} cancel={() => closeDialog(false)} />{/if}
 
 <style>
 	:global(:root) { color-scheme: dark; --bg: #111315; --panel: #181b1e; --raised: #202428; --line: #30353a; --text: #eef0ed; --dim: #8e979c; --move: #7cc7a0; --zoom: #e1ad62; --accent: #8eb8dc; }

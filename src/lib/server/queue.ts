@@ -1,8 +1,9 @@
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Moves, OutputSettings, RenderJob } from '$lib/types';
+import type { MapThemeId, Moves, OutputSettings, RenderJob } from '$lib/types';
 import { PREVIEW, RENDERS, deleteJob as removeJob, listJobs, safeId, saveJob } from './storage';
 import { previewPlan, render } from './render';
+import { DEFAULT_MAP_THEME } from '$lib/map-themes';
 
 let loaded = false;
 let working = false;
@@ -17,6 +18,7 @@ async function load() {
 	if (loaded) return;
 	loaded = true;
 	for (const job of await listJobs()) {
+		job.theme ??= DEFAULT_MAP_THEME;
 		if (job.status === 'running' || job.status === 'queued') {
 			job.status = 'queued';
 			job.stage = 'Resuming after restart';
@@ -38,13 +40,14 @@ export async function getJobs() {
 	return [...jobs.values()].toSorted((a, b) => b.created - a.created);
 }
 
-export async function enqueue(input: { moves: Moves; sceneId: string | null; sceneName: string } & OutputSettings) {
+export async function enqueue(input: { moves: Moves; sceneId: string | null; sceneName: string } & OutputSettings & Pick<RenderJob, 'theme'>) {
 	await load();
 	const id = `${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}-${crypto.randomUUID().slice(0, 6)}`;
 	const job: RenderJob = {
 		id,
 		sceneId: input.sceneId,
 		sceneName: input.sceneName.slice(0, 80),
+		theme: input.theme,
 		width: input.width,
 		height: input.height,
 		fps: input.fps,
@@ -52,7 +55,9 @@ export async function enqueue(input: { moves: Moves; sceneId: string | null; sce
 		status: 'queued',
 		progress: 0,
 		stage: 'Queued',
-		created: Date.now()
+		created: Date.now(),
+		fusionVersion: 2,
+		fusionPlate: 'map_plate_prores422hq.mov'
 	};
 	const output = join(RENDERS, id);
 	await mkdir(output, { recursive: true });
@@ -83,7 +88,7 @@ async function work() {
 					JSON.parse(await readFile(join(RENDERS, id, 'moves.json'), 'utf8')) as Moves,
 					job,
 					join(RENDERS, id),
-					{ zip: true, signal: controller.signal },
+					{ zip: true, signal: controller.signal, theme: job.theme, fusion: { renderId: job.id, sceneId: job.sceneId, sceneName: job.sceneName } },
 					(progress, stage) => Object.assign(job, { progress, stage })
 				);
 				Object.assign(job, { status: 'complete', progress: 1, stage: 'Ready', completed: Date.now() });
@@ -118,7 +123,7 @@ export async function retryJob(id: string) {
 	const previous = jobs.get(safeId(id));
 	if (!previous || !['failed', 'cancelled'].includes(previous.status)) throw Error('Only failed or cancelled renders can be retried');
 	const moves = JSON.parse(await readFile(join(RENDERS, previous.id, 'moves.json'), 'utf8')) as Moves;
-	return enqueue({ moves, sceneId: previous.sceneId, sceneName: previous.sceneName, width: previous.width, height: previous.height, fps: previous.fps });
+	return enqueue({ moves, sceneId: previous.sceneId, sceneName: previous.sceneName, theme: previous.theme, width: previous.width, height: previous.height, fps: previous.fps });
 }
 
 export async function deleteJob(id: string) {
@@ -136,7 +141,7 @@ export async function cleanupPreview() {
 	await Promise.all((await readdir(PREVIEW)).filter((name) => name !== 'preview.mp4').map((name) => rm(join(PREVIEW, name), { recursive: true, force: true })));
 }
 
-export async function renderPreview(moves: Moves, settings: OutputSettings) {
+export async function renderPreview(moves: Moves, settings: OutputSettings, theme: MapThemeId = DEFAULT_MAP_THEME) {
 	await cleanupPreview();
 	previewWaiting = true;
 	if (current) {
@@ -148,7 +153,7 @@ export async function renderPreview(moves: Moves, settings: OutputSettings) {
 	preview = { running: true, progress: 0.01, stage: 'Preparing' };
 	try {
 		const plan = previewPlan(moves, settings);
-		await render(moves, plan.settings, PREVIEW, { frames: plan.frames, frameStep: plan.frameStep, crossfade: false }, (progress, stage) => {
+		await render(moves, plan.settings, PREVIEW, { frames: plan.frames, frameStep: plan.frameStep, crossfade: false, theme }, (progress, stage) => {
 			preview = { running: true, progress, stage };
 		});
 		await Promise.all(['frames', 'camera.json', 'fusion_camera.lua'].map((name) => rm(join(PREVIEW, name), { recursive: true, force: true })));
