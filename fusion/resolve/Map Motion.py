@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 
 APP_ID = "network.filip.mapmotion.resolve"
-SCRIPT_VERSION = 7
+SCRIPT_VERSION = 8
 DEFAULT_SERVER = "__MAP_MOTION_SERVER__"
 CONFIG_DIR = pathlib.Path.home() / ".map-motion"
 CONFIG_FILE = CONFIG_DIR / "resolve.json"
@@ -381,18 +381,24 @@ def build_graph(comp, manifest, manifest_path):
     comp.Lock()
     try:
         set_name(media_in, "MM_Plate")
-        plane = comp.AddTool("Transform", 0, 1)
+        plane = comp.AddTool("sTransform", 0, 1)
         set_name(plane, "MM_MapPlane")
         reference = manifest["camera_samples"][0]
         tag_plane(plane, reference, start)
+        plane.SetData("MapMotion.Kind", "shape_plane")
+        shape_render = comp.AddTool("sRender", 1, 1)
+        set_name(shape_render, "MM_MapPlane_Render")
+        shape_render.SetInput("Width", int(manifest["format"]["width"]))
+        shape_render.SetInput("Height", int(manifest["format"]["height"]))
+        shape_render.ConnectInput("Input", plane.Output)
         merge = comp.AddTool("Merge", 2, 0)
         set_name(merge, "MM_Merge")
         merge.SetData("MapMotion.Kind", "merge")
         merge.ConnectInput("Background", media_in.Output)
-        merge.ConnectInput("Foreground", plane.Output)
+        merge.ConnectInput("Foreground", shape_render.Output)
         media_out.ConnectInput("Input", merge.Output)
         tag_comp(comp, manifest_path, manifest)
-        write_plane_animation(comp, plane, manifest, reference)
+        write_shape_plane_animation(comp, plane, manifest, reference)
         comp.SetActiveTool(plane)
     finally:
         comp.Unlock()
@@ -708,7 +714,7 @@ def on_import(_event):
             link_note = " Resolve project link recorded."
         except Exception as link_error:
             link_note = " Link reporting failed: {}".format(link_error)
-        status("Imported {}. Draw at frame 0 and connect artwork to MM_MapPlane, or use a binding button.{}".format(manifest.get("scene_name", "render"), link_note))
+        status("Imported {}. At any frame, connect Shape artwork to MM_MapPlane and view MM_MapPlane_Render or MM_Merge while drawing.{}".format(manifest.get("scene_name", "render"), link_note))
     except Exception as error:
         status("Import failed: {}".format(error))
 
