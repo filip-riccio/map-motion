@@ -15,11 +15,47 @@ import urllib.parse
 import urllib.request
 
 APP_ID = "network.filip.mapmotion.resolve"
-SCRIPT_VERSION = 9
+SCRIPT_VERSION = 10
 DEFAULT_SERVER = "__MAP_MOTION_SERVER__"
 CONFIG_DIR = pathlib.Path.home() / ".map-motion"
 CONFIG_FILE = CONFIG_DIR / "resolve.json"
 CACHE_DIR = pathlib.Path.home() / "Movies" / "Map Motion"
+MACRO_FILE = CONFIG_DIR / "Map Motion Plane.setting"
+
+MAP_PLANE_MACRO = r'''{
+    Tools = ordered() {
+        __NAME__ = MacroOperator {
+            Inputs = ordered() {
+                Shape = InstanceInput { SourceOp = "MM_InternalTransform", Source = "Input", Name = "Shape", },
+                XOffset = InstanceInput { SourceOp = "MM_InternalTransform", Source = "XOffset", Page = "Managed", IC_Visible = false, Default = 0, },
+                YOffset = InstanceInput { SourceOp = "MM_InternalTransform", Source = "YOffset", Page = "Managed", IC_Visible = false, Default = 0, },
+                XSize = InstanceInput { SourceOp = "MM_InternalTransform", Source = "XSize", Page = "Managed", IC_Visible = false, Default = 1, },
+                YSize = InstanceInput { SourceOp = "MM_InternalTransform", Source = "YSize", Page = "Managed", IC_Visible = false, Default = 1, },
+                Rotation = InstanceInput { SourceOp = "MM_InternalTransform", Source = "Rotation", Page = "Managed", IC_Visible = false, Default = 0, },
+                Width = InstanceInput { SourceOp = "MM_InternalRender", Source = "Width", Page = "Managed", IC_Visible = false, Default = 1920, },
+                Height = InstanceInput { SourceOp = "MM_InternalRender", Source = "Height", Page = "Managed", IC_Visible = false, Default = 1080, },
+            },
+            Outputs = {
+                Output = InstanceOutput { SourceOp = "MM_InternalRender", Source = "Output", },
+            },
+            Tools = ordered() {
+                MM_InternalTransform = sTransform {
+                    CtrlWShown = false,
+                    ViewInfo = OperatorInfo { Pos = { 0, 0 } },
+                },
+                MM_InternalRender = sRender {
+                    CtrlWShown = false,
+                    Inputs = {
+                        Input = Input { SourceOp = "MM_InternalTransform", Source = "Output", },
+                    },
+                    ViewInfo = OperatorInfo { Pos = { 1, 0 } },
+                },
+            },
+            Colors = { TileColor = { R = 0.31, G = 0.48, B = 0.62 }, },
+            ViewInfo = GroupInfo { Pos = { 0, 0 } },
+        },
+    },
+}'''
 
 
 def resolve_objects():
@@ -374,32 +410,28 @@ def tag_comp(comp, manifest_path, manifest):
 
 
 def create_shape_plane_macro(comp, manifest, reference, start, name, source=None):
-    """Create one expandable, control-free node around sTransform -> sRender."""
+    """Paste a real MacroOperator with only a Shape input and image output visible."""
+    seed = "MMPlane{}".format(os.urandom(6).hex())
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    MACRO_FILE.write_text(MAP_PLANE_MACRO.replace("__NAME__", seed), encoding="utf-8")
     try:
-        macro = comp.GroupOperator({})
-    except Exception:
-        macro = comp.AddTool("GroupOperator", -32768, -32768)
+        settings = bmd.readfile(str(MACRO_FILE))  # noqa: F821 - injected by Resolve
+        if not settings or not comp.Paste(settings):
+            raise RuntimeError("Fusion rejected the MapPlane macro settings")
+    except Exception as error:
+        raise RuntimeError("Fusion could not load the MapPlane macro: {}".format(error))
+    macro = tool_by_name(comp, seed)
     if macro is None:
-        raise RuntimeError("Fusion could not create the MapPlane macro")
+        raise RuntimeError("Fusion pasted the MapPlane macro without returning its node")
     set_name(macro, name)
+    tag_plane(macro, reference, start)
     macro.SetData("MapMotion.Kind", "shape_plane_macro")
-
-    plane = comp.AddTool("sTransform", 0, 0)
-    render = comp.AddTool("sRender", 1, 0)
-    if plane is None or render is None:
-        raise RuntimeError("Fusion could not create the MapPlane macro internals")
-    set_name(plane, "{}_Transform".format(name))
-    set_name(render, "{}_Render".format(name))
-    tag_plane(plane, reference, start)
-    render.SetInput("Width", int(manifest["format"]["width"]))
-    render.SetInput("Height", int(manifest["format"]["height"]))
-    render.ConnectInput("Input", plane.Output)
-    plane.SetAttrs({"TOOLH_GroupParent": macro})
-    render.SetAttrs({"TOOLH_GroupParent": macro})
+    macro.SetInput("Width", int(manifest["format"]["width"]))
+    macro.SetInput("Height", int(manifest["format"]["height"]))
     if source is not None:
-        plane.ConnectInput("Input", source.Output)
-    write_shape_plane_animation(comp, plane, manifest, reference)
-    return macro, plane, render
+        macro.ConnectInput("Shape", source.Output)
+    write_shape_plane_animation(comp, macro, manifest, reference)
+    return macro
 
 
 def build_graph(comp, manifest, manifest_path):
@@ -414,19 +446,19 @@ def build_graph(comp, manifest, manifest_path):
     try:
         set_name(media_in, "MM_Plate")
         reference = manifest["camera_samples"][0]
-        macro, plane, shape_render = create_shape_plane_macro(comp, manifest, reference, start, "MM_MapPlane")
+        macro = create_shape_plane_macro(comp, manifest, reference, start, "MM_MapPlane")
         merge = comp.AddTool("Merge", 2, 0)
         set_name(merge, "MM_Merge")
         merge.SetData("MapMotion.Kind", "merge")
         merge.ConnectInput("Background", media_in.Output)
-        merge.ConnectInput("Foreground", shape_render.Output)
+        merge.ConnectInput("Foreground", macro.Output)
         media_out.ConnectInput("Input", merge.Output)
         tag_comp(comp, manifest_path, manifest)
         comp.SetActiveTool(macro)
     finally:
         comp.Unlock()
         comp.EndUndo(True)
-    return plane
+    return macro
 
 
 def current_project_timeline():
@@ -514,6 +546,8 @@ def update_render(manifest):
             if kind == "plane":
                 write_plane_animation(comp, tool, manifest, reference_from_tool(tool))
             elif kind == "shape_plane":
+                write_shape_plane_animation(comp, tool, manifest, reference_from_tool(tool))
+            elif kind == "shape_plane_macro" and tool.GetAttrs().get("TOOLS_RegID") == "MacroOperator":
                 write_shape_plane_animation(comp, tool, manifest, reference_from_tool(tool))
             elif kind == "anchor":
                 write_anchor_animation(comp, tool, manifest, float(tool.GetData("MapMotion.Lon")), float(tool.GetData("MapMotion.Lat")))
@@ -605,9 +639,8 @@ def bind_plane():
     comp.Lock()
     try:
         if vector_shape:
-            macro, plane, _render = create_shape_plane_macro(
-                comp, manifest, reference, start, "MM_MapPlane_Bound", source
-            )
+            macro = create_shape_plane_macro(comp, manifest, reference, start, "MM_MapPlane_Bound", source)
+            plane = macro
             comp.SetActiveTool(macro)
             output_name = macro.GetAttrs().get("TOOLS_Name", "MM_MapPlane_Bound")
         else:

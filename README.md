@@ -121,8 +121,8 @@ the vector `MM_MapPlane` macro, `MM_Merge`, and `MediaOut`.
 Imported compositions retain their scene/render IDs. **Update current clip**
 replaces the plate and rewrites only managed plane, vector shape-plane, and
 anchor animation, so user artwork and effects survive. The default MapPlane is
-one minimal expandable macro containing `sTransform → sRender`, allowing Shapes
-to be edited on any frame while remaining sharp through large zooms. The generated Lua remains available
+one minimal `MacroOperator` containing `sTransform → sRender`, allowing Shapes to
+be edited on any frame while remaining sharp through large zooms. The generated Lua remains available
 as a legacy manual export.
 
 ## Check

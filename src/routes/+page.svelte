@@ -108,8 +108,7 @@
 		try { await saving; } catch (error) { status = error instanceof Error ? error.message : String(error); }
 	}
 
-	async function open(id: string) {
-		await save();
+	async function loadScene(id: string) {
 		const scene = await getScene(id);
 		const history = histories.get(id);
 		if (history) editor.load({ ...(JSON.parse(history.entries[history.index]) as Snapshot), id: scene.id, name: scene.name });
@@ -117,6 +116,22 @@
 		savedSignature = JSON.stringify(scenePayload());
 		view = 'editor';
 		previewSignature = '';
+	}
+
+	async function open(id: string) {
+		await save();
+		await loadScene(id);
+	}
+
+	async function restoreRecentScene() {
+		try {
+			await sceneQuery.refresh();
+			const recent = sceneQuery.current?.[0];
+			if (recent) await loadScene(recent.id);
+			else await save();
+		} catch (error) {
+			status = error instanceof Error ? error.message : String(error);
+		}
 	}
 
 	async function create(options: { name: string; duration: number; width: number; height: number; fps: number; folderId: string | null }) {
@@ -277,7 +292,7 @@
 	});
 
 	onMount(() => {
-		void save();
+		void restoreRecentScene();
 		const poll = setInterval(() => {
 			if (view === 'queue') void renderQuery.refresh();
 			if (view === 'scenes') void resolveLinkQuery.refresh();
