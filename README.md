@@ -116,13 +116,13 @@ Download and run the user-local installer, restart Resolve 20 or 21, then launch
 **Workspace → Scripts → Utility → Map Motion**. The importer lists completed
 renders over the LAN, verifies the ProRes 422 HQ plate with SHA-256, adds it to the
 Media Pool and timeline, creates a Fusion composition, and wires `MM_Plate`,
-vector `MM_MapPlane`, `MM_MapPlane_Render`, `MM_Merge`, and `MediaOut`.
+the vector `MM_MapPlane` macro, `MM_Merge`, and `MediaOut`.
 
 Imported compositions retain their scene/render IDs. **Update current clip**
 replaces the plate and rewrites only managed plane, vector shape-plane, and
 anchor animation, so user artwork and effects survive. The default MapPlane is
-an animated `sTransform → sRender` branch, allowing Shapes to be edited on any
-frame while remaining sharp through large zooms. The generated Lua remains available
+one minimal expandable macro containing `sTransform → sRender`, allowing Shapes
+to be edited on any frame while remaining sharp through large zooms. The generated Lua remains available
 as a legacy manual export.
 
 ## Check

@@ -36,11 +36,11 @@
 		<h2>What gets created</h2>
 		<pre>MM_Plate ──────────────────────────┐ background
                                   ▼
-your Shapes → MM_MapPlane → MM_MapPlane_Render → MM_Merge → MediaOut
-                                                     ▲
-your pin → MM_Anchor ────────────────────────────────┘</pre>
+your Shapes → MM_MapPlane macro ─────→ MM_Merge → MediaOut
+                                          ▲
+your pin → MM_Anchor ─────────────────────┘</pre>
 		<div class="cols">
-			<div><h3>MapPlane</h3><p>Connect an <code>sBSpline</code> or final Shape <code>sMerge</code> to <code>MM_MapPlane</code>, then view <code>MM_MapPlane_Render</code> or the final Merge while drawing on any frame. The default plane transforms Shapes before rendering, so they remain sharp and Fusion maps their controls through the animation. Use <b>Bind selected as plane</b> for an independent Shape branch or raster artwork.</p></div>
+			<div><h3>MapPlane</h3><p>Connect an <code>sBSpline</code> or final Shape <code>sMerge</code> to the single <code>MM_MapPlane</code> macro, then view it or the final Merge while drawing on any frame. Its control-free inspector hides the managed <code>sTransform → sRender</code> internals. Shapes remain sharp and their controls follow the map animation. Use <b>Bind selected as plane</b> for an independent macro or raster artwork.</p></div>
 			<div><h3>MapAnchor</h3><p>Place a pin or label over its location, select its node, then click <b>Bind selected as anchor</b>. Connect the generated anchor into the Merge chain.</p></div>
 		</div>
 		<p>Logos, legends, and titles that should remain fixed to the screen bypass both geographic transforms.</p>

@@ -15,15 +15,15 @@ FIRST IMPORT
 3. Click Refresh, choose a completed render, then Import as new timeline clip.
 4. The importer downloads and SHA-256 verifies the ProRes 422 HQ plate, adds it to
    the Media Pool and timeline, creates a Fusion comp, then builds MM_Plate,
-   MM_MapPlane (sTransform), MM_MapPlane_Render, MM_Merge, and MediaOut.
+   the MM_MapPlane macro, MM_Merge, and MediaOut.
 
 DRAWING
-- Map-scaled Shapes: connect an sBSpline or final sMerge into MM_MapPlane. It is
-  an animated sTransform feeding MM_MapPlane_Render and is already merged over
-  the plate. View MM_MapPlane_Render or MM_Merge while drawing; Fusion maps the
-  Shape controls through the downstream transform, so you can draw on any frame
-  and share the plane across Shapes authored on different frames.
-- For an independent Shape branch, select the Shape before sRender and use Bind
+- Map-scaled Shapes: connect an sBSpline or final sMerge into MM_MapPlane. This
+  single, control-free macro contains the managed sTransform and sRender and is
+  already merged over the plate. View MM_MapPlane or MM_Merge while drawing;
+  Fusion maps Shape controls through it, so you can draw on any frame and share
+  the plane across Shapes authored on different frames.
+- For an independent Shape macro, select the Shape before sRender and use Bind
   selected as plane. Selecting sRender instead uses the raster Transform path.
 - Pins/labels: place the tool over the location, select it, then click Bind
   selected as anchor. Connect the generated MM_Anchor output into your Merge

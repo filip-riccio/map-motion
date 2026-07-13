@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 
 APP_ID = "network.filip.mapmotion.resolve"
-SCRIPT_VERSION = 8
+SCRIPT_VERSION = 9
 DEFAULT_SERVER = "__MAP_MOTION_SERVER__"
 CONFIG_DIR = pathlib.Path.home() / ".map-motion"
 CONFIG_FILE = CONFIG_DIR / "resolve.json"
@@ -271,6 +271,9 @@ def managed_modifier(comp, owner, data_key, regid, suffix):
             raise RuntimeError("Could not create {} modifier".format(regid))
         base = owner.GetAttrs().get("TOOLS_Name", "MM_Transform")
         set_name(modifier, "{}_{}".format(base, suffix))
+        parent = owner.GetAttrs().get("TOOLH_GroupParent")
+        if parent is not None:
+            modifier.SetAttrs({"TOOLH_GroupParent": parent})
         owner.SetData(data_key, modifier.GetAttrs().get("TOOLS_Name"))
     return modifier
 
@@ -370,6 +373,35 @@ def tag_comp(comp, manifest_path, manifest):
     comp.SetData("MapMotion.ManifestPath", str(manifest_path))
 
 
+def create_shape_plane_macro(comp, manifest, reference, start, name, source=None):
+    """Create one expandable, control-free node around sTransform -> sRender."""
+    try:
+        macro = comp.GroupOperator({})
+    except Exception:
+        macro = comp.AddTool("GroupOperator", -32768, -32768)
+    if macro is None:
+        raise RuntimeError("Fusion could not create the MapPlane macro")
+    set_name(macro, name)
+    macro.SetData("MapMotion.Kind", "shape_plane_macro")
+
+    plane = comp.AddTool("sTransform", 0, 0)
+    render = comp.AddTool("sRender", 1, 0)
+    if plane is None or render is None:
+        raise RuntimeError("Fusion could not create the MapPlane macro internals")
+    set_name(plane, "{}_Transform".format(name))
+    set_name(render, "{}_Render".format(name))
+    tag_plane(plane, reference, start)
+    render.SetInput("Width", int(manifest["format"]["width"]))
+    render.SetInput("Height", int(manifest["format"]["height"]))
+    render.ConnectInput("Input", plane.Output)
+    plane.SetAttrs({"TOOLH_GroupParent": macro})
+    render.SetAttrs({"TOOLH_GroupParent": macro})
+    if source is not None:
+        plane.ConnectInput("Input", source.Output)
+    write_shape_plane_animation(comp, plane, manifest, reference)
+    return macro, plane, render
+
+
 def build_graph(comp, manifest, manifest_path):
     attrs = comp.GetAttrs()
     start = int(attrs.get("COMPN_GlobalStart", 0))
@@ -381,16 +413,8 @@ def build_graph(comp, manifest, manifest_path):
     comp.Lock()
     try:
         set_name(media_in, "MM_Plate")
-        plane = comp.AddTool("sTransform", 0, 1)
-        set_name(plane, "MM_MapPlane")
         reference = manifest["camera_samples"][0]
-        tag_plane(plane, reference, start)
-        plane.SetData("MapMotion.Kind", "shape_plane")
-        shape_render = comp.AddTool("sRender", 1, 1)
-        set_name(shape_render, "MM_MapPlane_Render")
-        shape_render.SetInput("Width", int(manifest["format"]["width"]))
-        shape_render.SetInput("Height", int(manifest["format"]["height"]))
-        shape_render.ConnectInput("Input", plane.Output)
+        macro, plane, shape_render = create_shape_plane_macro(comp, manifest, reference, start, "MM_MapPlane")
         merge = comp.AddTool("Merge", 2, 0)
         set_name(merge, "MM_Merge")
         merge.SetData("MapMotion.Kind", "merge")
@@ -398,8 +422,7 @@ def build_graph(comp, manifest, manifest_path):
         merge.ConnectInput("Foreground", shape_render.Output)
         media_out.ConnectInput("Input", merge.Output)
         tag_comp(comp, manifest_path, manifest)
-        write_shape_plane_animation(comp, plane, manifest, reference)
-        comp.SetActiveTool(plane)
+        comp.SetActiveTool(macro)
     finally:
         comp.Unlock()
         comp.EndUndo(True)
@@ -582,19 +605,11 @@ def bind_plane():
     comp.Lock()
     try:
         if vector_shape:
-            plane = comp.AddTool("sTransform", -32768, -32768)
-            set_name(plane, "MM_MapPlane_Shape")
-            tag_plane(plane, reference, start)
-            plane.SetData("MapMotion.Kind", "shape_plane")
-            plane.ConnectInput("Input", source.Output)
-            render = comp.AddTool("sRender", -32768, -32768)
-            set_name(render, "MM_MapPlane_ShapeRender")
-            render.SetInput("Width", int(manifest["format"]["width"]))
-            render.SetInput("Height", int(manifest["format"]["height"]))
-            render.ConnectInput("Input", plane.Output)
-            write_shape_plane_animation(comp, plane, manifest, reference)
-            comp.SetActiveTool(plane)
-            output_name = render.GetAttrs().get("TOOLS_Name", "MM_MapPlane_ShapeRender")
+            macro, plane, _render = create_shape_plane_macro(
+                comp, manifest, reference, start, "MM_MapPlane_Bound", source
+            )
+            comp.SetActiveTool(macro)
+            output_name = macro.GetAttrs().get("TOOLS_Name", "MM_MapPlane_Bound")
         else:
             plane = comp.AddTool("Transform", -32768, -32768)
             set_name(plane, "MM_MapPlane_Bound")
@@ -714,7 +729,7 @@ def on_import(_event):
             link_note = " Resolve project link recorded."
         except Exception as link_error:
             link_note = " Link reporting failed: {}".format(link_error)
-        status("Imported {}. At any frame, connect Shape artwork to MM_MapPlane and view MM_MapPlane_Render or MM_Merge while drawing.{}".format(manifest.get("scene_name", "render"), link_note))
+        status("Imported {}. At any frame, connect Shape artwork to the MM_MapPlane macro and view it or MM_Merge while drawing.{}".format(manifest.get("scene_name", "render"), link_note))
     except Exception as error:
         status("Import failed: {}".format(error))
 
