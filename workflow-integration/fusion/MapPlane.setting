@@ -1,0 +1,23 @@
+{
+    Tools = ordered() {
+        MM_MapPlane = MacroOperator {
+            Inputs = ordered() {
+                Shape = InstanceInput { SourceOp = "MM_InternalTransform", Source = "Input", Name = "Shape", },
+                XOffset = InstanceInput { SourceOp = "MM_InternalTransform", Source = "XOffset", Page = "Managed", IC_Visible = false, Default = 0, },
+                YOffset = InstanceInput { SourceOp = "MM_InternalTransform", Source = "YOffset", Page = "Managed", IC_Visible = false, Default = 0, },
+                XSize = InstanceInput { SourceOp = "MM_InternalTransform", Source = "XSize", Page = "Managed", IC_Visible = false, Default = 1, },
+                YSize = InstanceInput { SourceOp = "MM_InternalTransform", Source = "YSize", Page = "Managed", IC_Visible = false, Default = 1, },
+                Rotation = InstanceInput { SourceOp = "MM_InternalTransform", Source = "Rotation", Page = "Managed", IC_Visible = false, Default = 0, },
+                Width = InstanceInput { SourceOp = "MM_InternalRender", Source = "Width", Page = "Managed", IC_Visible = false, Default = 1920, },
+                Height = InstanceInput { SourceOp = "MM_InternalRender", Source = "Height", Page = "Managed", IC_Visible = false, Default = 1080, },
+            },
+            Outputs = { Output = InstanceOutput { SourceOp = "MM_InternalRender", Source = "Output", }, },
+            Tools = ordered() {
+                MM_InternalTransform = sTransform { CtrlWShown = false, ViewInfo = OperatorInfo { Pos = { 0, 0 } }, },
+                MM_InternalRender = sRender { CtrlWShown = false, Inputs = { Input = Input { SourceOp = "MM_InternalTransform", Source = "Output", }, }, ViewInfo = OperatorInfo { Pos = { 1, 0 } }, },
+            },
+            Colors = { TileColor = { R = 0.31, G = 0.48, B = 0.62 }, },
+            ViewInfo = GroupInfo { Pos = { 0, 0 } },
+        },
+    },
+}

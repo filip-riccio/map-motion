@@ -1,133 +1,106 @@
-# Map Motion
+# Map Motion 0.1.0 Beta
 
-A serious Svelte 5/SvelteKit rewrite of the map-animation editor. It uses
-SvelteKit's experimental remote functions for scene storage, preview rendering,
-and the persistent final-render queue. The detailed architecture document is
-available at `/docs.html` while the server is running.
+Map Motion is a local map-animation editor and DaVinci Resolve Workflow Integration. It combines a Svelte 5 editor, project-scoped `.mm` scenes, Chromium/MapLibre rendering, a persistent render queue, and packaged Lua automation for Fusion.
 
-## Stack
-
-- Svelte 5 runes
-- SvelteKit 2 with `experimental.remoteFunctions`
-- MapLibre GL + OpenFreeMap vector tiles in the editor
-- C++20 MapLibre Native renderer with headless EGL/GPU acceleration
-- FFmpeg H.264 previews
-- Adapter Node for the ThinkStation
-
-## Run
-
-Requires Node.js 22+, `ffmpeg`, a C++ compiler, Git, curl, pkg-config,
-and the MapLibre Native Linux libraries (EGL/OpenGL, libcurl, libuv, PNG,
-JPEG, WebP, and ICU). Clone with submodules or let the native build initialize
-them. The build script downloads pinned CMake and Ninja binaries when they are
-not installed.
-
-```bash
-npm install
-npm run native:build
-npm run dev -- --host 0.0.0.0
-```
-
-Production:
-
-```bash
-npm run native:build
-npm run build
-HOST=0.0.0.0 PORT=5174 npm start
-```
+Open **Workspace → Workflow Integrations → Map Motion** in Resolve Studio. No web server, LAN address, Python UI, socket listener, or manual Fusion console is required.
 
 ## Features
 
-- Independent move and zoom keyframe tracks
-- Numeric and draggable cubic-Bezier easing
-- Coordinate picking without changing map zoom
-- Cached low-cost preview renders with real progress
-- Click-through onion skin and output-aspect matte
-- Nested project/episode folders for scenes
-- Color-only per-scene map themes with a custom selector
-- Scene create/open/save/duplicate/edit/delete with application-native modals
-- Resolve project/timeline links reported back onto scene cards
-- Persistent final-render queue with downloadable PNG ZIP, MP4, camera JSON,
-  moves JSON, and Fusion Lua importer
+- Independent move and zoom keyframe tracks with cubic-Bezier easing
+- MapLibre/OpenFreeMap editor with five map themes
+- Portable, versioned `.mm` scene files scoped to the active Resolve project
+- Local H.264 previews and ProRes 422 HQ production plates
+- Persistent render queue with MP4, ProRes, PNG ZIP, camera, moves, and Fusion manifest outputs
+- **Render & Insert** at the current Resolve playhead
+- **Render & Update** with scene/FPS/duration checks
+- Managed `MM_Plate → MM_Merge → MediaOut` graph and vector `MM_MapPlane` MacroOperator
+- Anchor, raster-plane, and sharp vector-Shape binding
+- Preservation of unmanaged Fusion nodes and user artwork during updates
+- Recoverable scene snapshots embedded in managed compositions
+- Shared on-disk tile cache with LRU eviction and a hard 1 GiB limit
+- Sandboxed, context-isolated Electron renderer with narrow typed IPC
+- Packaged, allowlisted Lua operations executed through Resolve’s bundled `fuscript`
 
-Final renders always crossfade adjacent vector-tile levels for smooth detail
-transitions. Low-resolution previews use a faster single-map path.
+## Requirements
 
-## Source layout
+- macOS with DaVinci Resolve Studio 20.3 or newer
+- Node.js 22+ to build/install
+- Resolve local scripting enabled when required by Resolve’s preferences
+- Network access for uncached map areas
 
-```text
-src/lib/
-├── components/
-│   ├── editor/       # Map, timeline, inspector, and workspace
-│   └── pages/        # Scenes, render queue, and settings screens
-├── editor/           # Svelte 5 rune state and camera interpolation
-├── remote/           # Browser/server remote-function boundary
-├── server/           # Storage, rendering, and persistent queue
-└── types.ts          # Shared domain types
-src/routes/           # App shell and generated-asset endpoint
-static/                # Map style and architecture document
+Map rendering uses Resolve’s bundled Electron/Chromium runtime. The build packages the arm64 static FFmpeg binary supplied by the open-source `ffmpeg-static` package; set `MAP_MOTION_FFMPEG_BUNDLE` to package a different compatible binary. Previously cached map resources remain available offline.
+
+## Build and install
+
+```bash
+npm install
+npm run workflow:install
 ```
 
-The route owns application orchestration; components own presentation and local
-interaction; the rune state owns editor behavior; server modules own I/O.
+The installer copies the integration to:
 
-## Remote functions
+```text
+/Library/Application Support/Blackmagic Design/DaVinci Resolve/Workflow Integration Plugins/Map Motion
+```
 
-`src/lib/remote/editor.remote.ts` is the server boundary. Its `query` and `command`
-exports replace the handwritten HTTP API:
-
-- scene queries and mutations
-- render queue queries and mutations
-- preview render command and progress query
-
-Inputs use Valibot Standard Schema validation before reaching renderer code.
-`server.js` is a tiny Adapter Node wrapper that restores the missing same-origin
-`Origin` header in SvelteKit 2.69's experimental remote-command client, while
-requiring matching browser `Referer` and `Host` values.
+Close and reopen Map Motion after rebuilding. Restart Resolve if the Workflow Integrations menu has not discovered the plugin yet.
 
 ## Runtime data
 
-Runtime files are intentionally untracked:
-
 ```text
-data/scenes/
-generated/preview/
-generated/renders/<render-id>/
+~/Movies/Map Motion/
+├── Projects/<resolve-project-id>/*.mm
+├── Renders/<render-id>/
+│   ├── preview.mp4
+│   ├── map_plate_prores422hq.mov
+│   ├── image_sequence.zip
+│   ├── camera.json
+│   ├── moves.json
+│   ├── fusion_manifest.json
+│   └── job.json
+├── Preview/
+├── Cache/
+└── Diagnostics/
 ```
 
-A completed final render contains:
+Scene and render writes are atomic. Tile cache files are LRU-pruned to a physical 1 GiB maximum; render media is not counted against that limit.
+
+## Architecture
 
 ```text
-frames/
-image_sequence.zip
-preview.mp4
-map_plate_prores422hq.mov
-fusion_manifest.json
-camera.json
-fusion_camera.lua
-moves.json
-job.json
+Resolve Workflow Integration
+├── Svelte renderer (sandboxed, no Node/native objects)
+├── contextBridge preload with explicit operations
+├── Electron main process
+│   ├── `.mm` storage and render queue
+│   ├── hidden Chromium MapLibre frame capture
+│   ├── FFmpeg encoding
+│   ├── Media Pool/timeline APIs via WorkflowIntegration.node
+│   └── allowlisted Fusion runner
+└── Resolve bundled fuscript
+    └── packaged Lua graph/keyframe/binding operations
 ```
 
-## DaVinci Resolve Fusion integration
+`WorkflowIntegration.node` is used only for normal Resolve project, timeline, Media Pool, and timeline-item work. Deep Fusion objects cannot be marshalled reliably through Blackmagic’s Electron proxy, so graph mutations run through short-lived packaged Lua scripts. Renderer input can never provide Lua source or arbitrary script paths.
 
-Open `/fusion/setup` from the app's **Fusion setup** navigation link on the Mac.
-Download and run the user-local installer, restart Resolve 20 or 21, then launch
-**Workspace → Scripts → Utility → Map Motion**. The importer lists completed
-renders over the LAN, verifies the ProRes 422 HQ plate with SHA-256, adds it to the
-Media Pool and timeline, creates a Fusion composition, and wires `MM_Plate`,
-the vector `MM_MapPlane` macro, `MM_Merge`, and `MediaOut`.
+The original SvelteKit/server and Python importer remain in the repository as the alpha/fallback implementation; the beta entry point is `src/workflow/` and the installed integration is built from `workflow-integration/`.
 
-Imported compositions retain their scene/render IDs. **Update current clip**
-replaces the plate and rewrites only managed plane, vector shape-plane, and
-anchor animation, so user artwork and effects survive. The default MapPlane is
-one minimal `MacroOperator` containing `sTransform → sRender`, allowing Shapes to
-be edited on any frame while remaining sharp through large zooms. The generated Lua remains available
-as a legacy manual export.
-
-## Check
+## Development and checks
 
 ```bash
-npm test
-npm audit --omit=dev
+npm run check
+npm run test:fusion
+npm run test:workflow-backend
+npm run workflow:build
+npm run test:workflow-render
 ```
+
+With Resolve open on a disposable Fusion composition:
+
+```bash
+npm run test:workflow-fusion
+```
+
+The full Resolve E2E diagnostic is intentionally gated to the disposable `Map Motion Test` project. GUI-dependent tests use the project skill in `.pi/skills/resolve-computer-use-testing/` and are reserved for behavior that scripts and machine-readable reports cannot verify.
+
+See [`beta.md`](beta.md) for design decisions, capability-spike evidence, security boundaries, and acceptance details.

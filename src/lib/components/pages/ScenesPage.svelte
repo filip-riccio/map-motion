@@ -113,7 +113,7 @@
 </script>
 
 <section class="page">
-	<header><h1>Scenes</h1><label class="button">Import JSON<input hidden type="file" accept="application/json,.json" onchange={importMoves} /></label><button onclick={() => showFolder()}>New folder</button><button class="primary" onclick={() => showScene()}>New scene</button></header>
+	<header><h1>Scenes</h1><label class="button">Import .mm / JSON<input hidden type="file" accept="application/json,.json,.mm" onchange={importMoves} /></label><button onclick={() => showFolder()}>New folder</button><button class="primary" onclick={() => showScene()}>New scene</button></header>
 	<div class="layout">
 		<nav aria-label="Scene folders">
 			<button class:active={selectedFolder === 'all'} onclick={() => selectedFolder = 'all'}><span>All scenes</span><em>{scenes.length}</em></button>

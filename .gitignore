@@ -12,6 +12,9 @@ generated/
 /.svelte-kit
 /build
 /native/build/
+/workflow-integration/dist/
+/workflow-integration/renderer/
+/workflow-integration/capture/
 
 # OS
 .DS_Store

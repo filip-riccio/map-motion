@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<BlackmagicDesign>
+    <Plugin>
+        <Id>network.filip.map-motion</Id>
+        <Name>Map Motion</Name>
+        <Version>0.1.0</Version>
+        <Description>Local map animation editor and Resolve integration</Description>
+        <FilePath>main.js</FilePath>
+    </Plugin>
+</BlackmagicDesign>

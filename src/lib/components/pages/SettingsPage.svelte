@@ -2,7 +2,9 @@
 	import type { EditorState } from '$lib/editor/state.svelte';
 	import CustomSelect from '$lib/components/CustomSelect.svelte';
 	import { MAP_THEMES } from '$lib/map-themes';
-	let { editor, cleanPreview }: { editor: EditorState; cleanPreview: () => void } = $props();
+	import type { CacheStatus, ResolveContext } from '$lib/backend/types';
+	let { editor, resolveContext, cacheStatus, cleanPreview, clearTileCache }: { editor: EditorState; resolveContext?: ResolveContext; cacheStatus?: CacheStatus; cleanPreview: () => void; clearTileCache: () => void } = $props();
+	const bytes = (value: number) => value < 1024 ** 2 ? `${(value / 1024).toFixed(1)} KiB` : `${(value / 1024 ** 2).toFixed(1)} MiB`;
 
 	function image(event: Event) {
 		const file = (event.currentTarget as HTMLInputElement).files?.[0];
@@ -34,6 +36,15 @@
 				<label>Height<input type="number" min="64" max="4320" step="2" bind:value={editor.settings.height} /></label>
 				<label>FPS<input type="number" min="1" max="120" bind:value={editor.settings.fps} /></label>
 			</div>
+		</article>
+		<article>
+			<h2>Resolve connection</h2>
+			{#if resolveContext?.project}<p><strong>{resolveContext.project.name}</strong><br />{resolveContext.timeline?.name ?? 'No timeline'} · {resolveContext.resolveVersion}</p>{:else}<p>Open a Resolve project to associate local `.mm` scenes.</p>{/if}
+		</article>
+		<article>
+			<h2>Tile cache</h2>
+			<p>{cacheStatus ? `${bytes(cacheStatus.bytes)} used by ${cacheStatus.files} files · 1 GiB hard limit` : 'Cache status unavailable.'}</p>
+			<button onclick={clearTileCache}>Clear tile cache</button>
 		</article>
 		<article>
 			<h2>Preview files</h2>

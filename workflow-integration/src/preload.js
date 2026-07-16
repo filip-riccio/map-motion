@@ -1,0 +1,31 @@
+const { contextBridge, ipcRenderer } = require('electron/renderer');
+const invoke = (name, input) => ipcRenderer.invoke(`backend:${name}`, input);
+contextBridge.exposeInMainWorld('mapMotion', {
+  backend: {
+    listScenes: () => invoke('listScenes'),
+    listSceneFolders: () => invoke('listSceneFolders'),
+    listResolveLinks: () => invoke('listResolveLinks'),
+    listRenders: () => invoke('listRenders'),
+    getPreviewProgress: () => invoke('getPreviewProgress'),
+    getResolveContext: () => invoke('getResolveContext'),
+    getCacheStatus: () => invoke('getCacheStatus'),
+    getScene: (id) => invoke('getScene', id),
+    createScene: (input) => invoke('createScene', input),
+    updateScene: (input) => invoke('updateScene', input),
+    deleteScene: (id) => invoke('deleteScene', id),
+    createSceneFolder: (input) => invoke('createSceneFolder', input),
+    updateSceneFolder: (input) => invoke('updateSceneFolder', input),
+    deleteSceneFolder: (id) => invoke('deleteSceneFolder', id),
+    enqueueRender: (input) => invoke('enqueueRender', input),
+    deleteRender: (id) => invoke('deleteRender', id),
+    cancelRender: (id) => invoke('cancelRender', id),
+    retryRender: (id) => invoke('retryRender', id),
+    cleanPreview: () => invoke('cleanPreview'),
+    buildPreview: (input) => invoke('buildPreview', input),
+    clearTileCache: () => invoke('clearTileCache'),
+    insertRender: (id) => invoke('insertRender', id),
+    updateRender: (id) => invoke('updateRender', id),
+    bindSelected: (mode) => invoke('bindSelected', mode),
+    getMapStyle: (theme) => invoke('getMapStyle', theme),
+  },
+});

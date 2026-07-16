@@ -13,7 +13,8 @@
 		previewReady,
 		onpreview,
 		onplay,
-		onstep
+		onstep,
+		mapStyle
 	}: {
 		editor: EditorState;
 		mapApi?: MapApi;
@@ -24,12 +25,13 @@
 		onpreview: () => void;
 		onplay: () => void;
 		onstep: (offset: number) => void;
+		mapStyle: (theme: import('$lib/types').MapThemeId) => Promise<string | Record<string, unknown>>;
 	} = $props();
 </script>
 
 <div class="workspace">
 	<div class="left">
-		<MapEditor {editor} {previewMode} bind:api={mapApi} />
+		<MapEditor {editor} {previewMode} {mapStyle} bind:api={mapApi} />
 		<Timeline {editor} {playing} {busy} {previewMode} {previewReady} {onpreview} {onplay} {onstep} onadd={(track: Track) => editor.add(track, mapApi?.camera() ?? editor.camera())} />
 	</div>
 	<Inspector {editor} pick={() => mapApi?.pick()} useZoom={() => {

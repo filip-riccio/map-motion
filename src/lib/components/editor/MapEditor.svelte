@@ -3,7 +3,7 @@
 	import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import type { EditorState } from '$lib/editor/state.svelte';
-	import type { Camera } from '$lib/types';
+	import type { Camera, MapThemeId } from '$lib/types';
 
 	export type MapApi = {
 		camera(): Camera;
@@ -14,7 +14,7 @@
 	};
 
 	// Svelte 5: expose the imperative MapLibre edge through a bindable prop.
-	let { editor, previewMode, api = $bindable() }: { editor: EditorState; previewMode: boolean; api?: MapApi } = $props();
+	let { editor, previewMode, mapStyle, api = $bindable() }: { editor: EditorState; previewMode: boolean; mapStyle: (theme: MapThemeId) => Promise<string | Record<string, unknown>>; api?: MapApi } = $props();
 	let container: HTMLDivElement;
 	let video: HTMLVideoElement;
 	let guide: HTMLDivElement;
@@ -117,7 +117,7 @@
 			if (disposed) return;
 			const instance = new maplibre.Map({
 				container,
-				style: `/api/map-style/${editor.theme}`,
+				style: await mapStyle(editor.theme) as import('maplibre-gl').StyleSpecification,
 				center: [editor.camera().lon, editor.camera().lat],
 				zoom: editor.camera().zoom,
 				pitch: 0,
@@ -138,9 +138,11 @@
 	// Svelte 5 effects bridge deeply reactive editor state into MapLibre's imperative API.
 	$effect(() => {
 		const theme = editor.theme;
-		if (map?.loaded() && loadedTheme !== theme) {
+		if (map && loadedTheme !== theme) {
 			loadedTheme = theme;
-			map.setStyle(`/api/map-style/${theme}`);
+			void mapStyle(theme).then((style) => {
+				if (map && loadedTheme === theme) map.setStyle(style as import('maplibre-gl').StyleSpecification);
+			});
 		}
 	});
 

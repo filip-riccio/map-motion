@@ -31,6 +31,7 @@ export type Scene = OutputSettings & {
 	moves: Moves;
 	created: number;
 	updated: number;
+	revision?: number;
 };
 
 export type SceneSummary = Omit<Scene, 'moves'>;
