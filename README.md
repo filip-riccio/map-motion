@@ -6,7 +6,9 @@ An animated map plugin for DaVinci Resolve. Keyframe where the map goes and how 
 
 ![Map Motion editor](docs/media/editor.png)
 
-![A rendered map zooming out from Perth](docs/media/render.gif)
+
+https://github.com/user-attachments/assets/c571e304-07e7-48ca-9405-6689da93d0e9
+
 
 ## Features
 
